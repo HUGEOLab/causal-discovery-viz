@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>因果发现算法可视化 | Causal Discovery Visualization</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-light: #818cf8;
+            --primary-dark: #4f46e5;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        #app {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        /* ===== HEADER ===== */
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+        header .subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+        }
+        .tab {
+            padding: 10px 24px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            background: var(--card);
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .tab:hover {
+            border-color: var(--primary-light);
+            color: var(--primary);
+        }
+        .tab.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+            box-shadow: 0 4px 12px rgba(99,102,241,0.3);
+        }
+        /* ===== MAIN LAYOUT ===== */
+        main {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .graph-panel {
+            flex: 1;
+            background: var(--card);
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+            position: relative;
+            min-height: 520px;
+        }
+        .graph-panel svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .info-panel {
+            width: 340px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .info-card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+        }
+        .phase-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .phase-skeleton { background: #dbeafe; color: #1d4ed8; }
+        .phase-orient { background: #d1fae5; color: #065f46; }
+        .phase-rule { background: #ede9fe; color: #5b21b6; }
+        .phase-init { background: #e0e7ff; color: #3730a3; }
+        .phase-opt { background: #fef3c7; color: #92400e; }
+        .phase-thresh { background: #fce7f3; color: #9d174d; }
+        .phase-dsep { background: #ffedd5; color: #9a3412; }
+        .phase-final { background: #d1fae5; color: #065f46; }
+        .step-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+        .step-desc {
+            font-size: 14px;
+            line-height: 1.7;
+            color: var(--text-secondary);
+        }
+        .step-desc strong { color: var(--text); }
+        .formula-box {
+            margin-top: 12px;
+            padding: 12px 16px;
+            background: #f8fafc;
+            border-radius: 10px;
+            border-left: 4px solid var(--primary);
+            font-family: 'Georgia', serif;
+            font-size: 16px;
+            text-align: center;
+            letter-spacing: 0.5px;
+        }
+        .step-counter {
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        /* Legend */
+        .legend {
+            margin-top: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .legend-line {
+            width: 30px;
+            height: 3px;
+            border-radius: 2px;
+        }
+        .legend-circle {
+            width: 14px; height: 14px;
+            border-radius: 50%;
+        }
+        /* Weight Matrix */
+        .weight-matrix {
+            margin-top: 8px;
+        }
+        .weight-matrix h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .wm-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            text-align: center;
+        }
+        .wm-table th {
+            padding: 4px 6px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            font-size: 11px;
+        }
+        .wm-table td {
+            padding: 4px 6px;
+            border-radius: 4px;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 11px;
+            transition: background 0.5s, color 0.5s;
+        }
+        .metrics {
+            display: flex;
+            gap: 12px;
+            margin-top: 10px;
+        }
+        .metric {
+            flex: 1;
+            padding: 8px;
+            background: #f8fafc;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .metric-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-bottom: 2px;
+        }
+        .metric-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--primary);
+            font-family: 'SF Mono', monospace;
+        }
+        /* ===== CONTROLS ===== */
+        footer {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 16px 24px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+        }
+        .timeline {
+            margin-bottom: 12px;
+        }
+        .timeline input[type="range"] {
+            width: 100%;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--border);
+            border-radius: 3px;
+            outline: none;
+        }
+        .timeline input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px; height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(99,102,241,0.4);
+        }
+        .controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .ctrl-btn {
+            width: 40px; height: 40px;
+            border: none;
+            border-radius: 10px;
+            background: #f1f5f9;
+            color: var(--text);
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .ctrl-btn:hover {
+            background: var(--primary-light);
+            color: white;
+        }
+        .ctrl-btn.play-btn {
+            width: 50px; height: 50px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            font-size: 18px;
+            box-shadow: 0 4px 12px rgba(99,102,241,0.3);
+        }
+        .ctrl-btn.play-btn:hover {
+            background: var(--primary-dark);
+        }
+        .speed-control {
+            margin-left: 24px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+        .speed-control input[type="range"] {
+            width: 80px;
+            height: 4px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--border);
+            border-radius: 2px;
+            outline: none;
+        }
+        .speed-control input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+        }
+        .step-indicator {
+            margin-left: 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        /* ===== SVG STYLES ===== */
+        .node-circle {
+            transition: fill 0.4s, r 0.3s;
+        }
+        .node-label {
+            font-family: system-ui, sans-serif;
+            font-weight: 700;
+            font-size: 15px;
+            fill: white;
+            pointer-events: none;
+            user-select: none;
+        }
+        .edge-line {
+            transition: stroke 0.4s, opacity 0.4s, stroke-width 0.3s;
+        }
+        /* ===== ANIMATIONS ===== */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .info-card { animation: fadeIn 0.3s ease; }
+        .removing-edge {
+            animation: pulse 0.8s ease infinite;
+        }
+        /* ===== TRUE GRAPH OVERLAY ===== */
+        .true-graph-toggle {
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .true-graph-toggle label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .true-graph-toggle input[type="checkbox"] {
+            accent-color: var(--primary);
+        }
+        /* ===== LANG TOGGLE ===== */
+        .lang-toggle {
+            position: fixed;
+            top: 16px;
+            right: 24px;
+            z-index: 100;
+            display: flex;
+            background: var(--card);
+            border-radius: 10px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.10);
+            overflow: hidden;
+            border: 2px solid var(--border);
+        }
+        .lang-btn {
+            padding: 7px 18px;
+            border: none;
+            background: transparent;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .lang-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+        .lang-btn:hover:not(.active) {
+            background: #f1f5f9;
+            color: var(--primary);
+        }
+        /* ===== ALGO INTRO DETAIL ===== */
+        .algo-intro-detail {
+            font-size: 13px;
+            line-height: 1.8;
+            color: var(--text-secondary);
+        }
+        .algo-intro-detail h4 {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text);
+            margin: 10px 0 4px 0;
+        }
+        .algo-intro-detail ul {
+            padding-left: 18px;
+            margin: 4px 0;
+        }
+        .algo-intro-detail li {
+            margin-bottom: 2px;
+        }
+        .algo-intro-detail .ref {
+            margin-top: 10px;
+            font-style: italic;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+        .algo-intro-detail .highlight-box {
+            margin: 8px 0;
+            padding: 10px 14px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border-left: 3px solid var(--primary);
+            font-size: 13px;
+        }
+        .info-card.algo-card {
+            max-height: 320px;
+            overflow-y: auto;
+        }
+        .info-card.algo-card::-webkit-scrollbar {
+            width: 5px;
+        }
+        .info-card.algo-card::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 900px) {
+            main { flex-direction: column; }
+            .info-panel { width: 100%; }
+            .lang-toggle { top: 8px; right: 8px; }
+        }
+    </style>
+</head>
+<body>
+<div class="lang-toggle">
+    <button class="lang-btn active" data-lang="zh" onclick="setLang('zh')">中文</button>
+    <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+</div>
+<div id="app">
+    <header>
+        <h1 id="main-title">因果发现算法可视化</h1>
+        <p class="subtitle" id="main-subtitle">Causal Discovery Algorithm Visualization — PC / FCI / NOTEARS</p>
+        <nav class="tabs">
+            <button class="tab active" data-algo="pc" onclick="switchAlgo('pc')"><span class="tab-label" data-key="tab_pc">PC 算法</span></button>
+            <button class="tab" data-algo="fci" onclick="switchAlgo('fci')"><span class="tab-label" data-key="tab_fci">FCI 算法</span></button>
+            <button class="tab" data-algo="notears" onclick="switchAlgo('notears')"><span class="tab-label" data-key="tab_notears">NOTEARS 算法</span></button>
+        </nav>
+    </header>
+    <main>
+        <div class="graph-panel">
+            <svg id="graph-svg" viewBox="0 0 580 520" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                    <filter id="glow">
+                        <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+                        <feMerge>
+                            <feMergeNode in="coloredBlur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                    <filter id="shadow">
+                        <feDropShadow dx="1" dy="2" stdDeviation="3" flood-opacity="0.15"/>
+                    </filter>
+                </defs>
+            </svg>
+            <div class="legend" id="legend"></div>
+            <div class="true-graph-toggle">
+                <label><input type="checkbox" id="show-true" onchange="toggleTrueGraph()"> <span id="label-true-graph">显示真实因果图 (Ground Truth)</span></label>
+            </div>
+        </div>
+        <div class="info-panel">
+            <div class="info-card">
+                <div class="step-counter" id="step-counter">步骤 0 / 0</div>
+                <div id="phase-badge-container"></div>
+                <h2 class="step-title" id="step-title"></h2>
+                <div class="step-desc" id="step-desc"></div>
+                <div class="formula-box" id="formula-box" style="display:none"></div>
+            </div>
+            <div class="info-card" id="notears-extra" style="display:none">
+                <div class="weight-matrix" id="weight-matrix-container"></div>
+                <div class="metrics" id="metrics-container"></div>
+            </div>
+            <div class="info-card algo-card" id="algo-info">
+                <div id="algo-desc"></div>
+            </div>
+        </div>
+    </main>
+    <footer>
+        <div class="timeline">
+            <input type="range" id="timeline" min="0" max="10" value="0" oninput="goToStep(parseInt(this.value))">
+        </div>
+        <div class="controls">
+            <button class="ctrl-btn" onclick="goFirst()" id="btn-first" title="第一步">⏮</button>
+            <button class="ctrl-btn" onclick="goPrev()" id="btn-prev" title="上一步">⏪</button>
+            <button class="ctrl-btn play-btn" id="play-btn" onclick="togglePlay()" title="播放/暂停">▶</button>
+            <button class="ctrl-btn" onclick="goNext()" id="btn-next" title="下一步">⏩</button>
+            <button class="ctrl-btn" onclick="goLast()" id="btn-last" title="最后一步">⏭</button>
+            <div class="speed-control">
+                <span id="label-speed">速度</span>
+                <input type="range" id="speed" min="1" max="5" value="3" oninput="updateSpeed()">
+            </div>
+            <span class="step-indicator" id="step-indicator"></span>
+        </div>
+    </footer>
+</div>
+
+<script>
+// ============================================================
+//  CONFIGURATION
+// ============================================================
+const NODES = [
+    { id: 'X1', label: 'X\u2081', x: 290, y: 55 },
+    { id: 'X2', label: 'X\u2082', x: 110, y: 210 },
+    { id: 'X3', label: 'X\u2083', x: 470, y: 210 },
+    { id: 'X4', label: 'X\u2084', x: 290, y: 360 },
+    { id: 'X5', label: 'X\u2085', x: 290, y: 490 },
+];
+const NODE_R = 28;
+const ARROW_SIZE = 12;
+const COLORS = {
+    normal: '#94a3b8',
+    removing: '#ef4444',
+    testing: '#f59e0b',
+    highlight: '#10b981',
+    directed: '#6366f1',
+    nodeDefault: '#6366f1',
+    nodeTest: '#f59e0b',
+    nodeCond: '#a855f7',
+    trueEdge: 'rgba(16,185,129,0.25)',
+};
+const TRUE_EDGES = [
+    { from: 'X1', to: 'X2', fm: 't', tm: 'a' },
+    { from: 'X1', to: 'X3', fm: 't', tm: 'a' },
+    { from: 'X2', to: 'X4', fm: 't', tm: 'a' },
+    { from: 'X3', to: 'X4', fm: 't', tm: 'a' },
+    { from: 'X4', to: 'X5', fm: 't', tm: 'a' },
+];
+
+// Edge helper: fm/tm = 't'(tail), 'a'(arrow), 'c'(circle)
+// state: 'n'(normal), 'r'(removing), 'h'(highlight/new), 'w'(weight-based)
+function E(from, to, fm, tm, state, weight) {
+    return { from, to, fm: fm||'t', tm: tm||'t', state: state||'n', weight: weight||0 };
+}
+
+// ============================================================
+//  PC ALGORITHM STEPS
+// ============================================================
+const allPairs = [
+    E('X1','X2'), E('X1','X3'), E('X1','X4'), E('X1','X5'),
+    E('X2','X3'), E('X2','X4'), E('X2','X5'),
+    E('X3','X4'), E('X3','X5'), E('X4','X5'),
+];
+function without(edges, ...ids) {
+    return edges.filter(e => !ids.includes(e.from+'-'+e.to));
+}
+function setS(edges, id, state) {
+    return edges.map(e => (e.from+'-'+e.to) === id ? {...e, state} : {...e});
+}
+function orient(edges, id, fm, tm) {
+    return edges.map(e => (e.from+'-'+e.to)===id ? {...e, fm, tm, state:'h'} : {...e});
+}
+
+const s0 = allPairs.map(e=>({...e}));
+const s1 = s0.map(e=>({...e}));
+const s2 = setS(s1, 'X2-X3', 'r');
+const s3 = without(s2, 'X2-X3').map(e=>({...e,state:'n'}));
+const s4 = setS(s3, 'X1-X5', 'r');
+const s5 = without(s4, 'X1-X5').map(e=>({...e,state:'n'}));
+const s6 = setS(s5, 'X2-X5', 'r');
+const s7 = without(s6, 'X2-X5').map(e=>({...e,state:'n'}));
+const s8 = setS(s7, 'X3-X5', 'r');
+const s9 = without(s8, 'X3-X5').map(e=>({...e,state:'n'}));
+const s10 = setS(s9, 'X1-X4', 'r');
+const s11 = without(s10, 'X1-X4').map(e=>({...e,state:'n'}));
+const s12 = s11.map(e=>({...e, state:'h'}));
+const s13 = orient(orient(s12.map(e=>({...e,state:'n'})), 'X2-X4','t','a'), 'X3-X4','t','a');
+const s14_pre = s13.map(e=>({...e,state:'n'}));
+const s14 = orient(s14_pre, 'X4-X5','t','a');
+const s15 = s14.map(e=>({...e,state:'n'}));
+
+const PC_STEPS = [
+    {
+        title: '初始化：构建完全无向图',
+        desc: 'PC算法从一个<strong>完全无向图</strong>开始，即所有变量两两之间都用无向边连接。共有 5 个变量（X₁ 到 X₅），C(5,2) = 10 条无向边。<br><br>PC 算法的核心思想是：如果两个变量之间<strong>不存在直接因果关系</strong>，那么一定存在某个条件集使它们条件独立。因此，算法通过逐步增大条件集的大小（从 0 开始），对每对相邻变量进行<strong>条件独立性检验</strong>，若发现条件独立则删除该边。<br><br>这一过程称为<strong>骨架发现</strong>（Skeleton Discovery），是 PC 算法的第一阶段。',
+        phase: 'skeleton', edges: s0, testNodes: [], condNodes: [],
+        formula: '完全图：C(5,2) = 10 条边',
+    },
+    {
+        title: '阶段 0：无条件独立性检验',
+        desc: '首先检验所有变量对之间的<strong>边际独立性</strong>（不以任何变量为条件）。在本例中，由于真实因果结构的存在，所有变量对都是边际相关的，因此<strong>不删除任何边</strong>。',
+        phase: 'skeleton', edges: s1, testNodes: [], condNodes: [],
+        formula: '∀ i≠j : X_i ⊥⊥ X_j | ∅ → 均不独立',
+    },
+    {
+        title: '阶段 1：检验 X\u2082 \u22A5 X\u2083 | {X\u2081}',
+        desc: '条件于 <strong>X\u2081</strong>，检验 <strong>X\u2082</strong> 和 <strong>X\u2083</strong> 的条件独立性。由于 X\u2081 是 X\u2082 和 X\u2083 的共同原因，条件于 X\u2081 后，X\u2082 和 X\u2083 之间的关联消失。<br><br><strong>结果：条件独立！删除边 X\u2082—X\u2083。</strong>',
+        phase: 'skeleton', edges: s2, testNodes: ['X2','X3'], condNodes: ['X1'],
+        formula: 'X\u2082 \u22A5\u22A5 X\u2083 | {X\u2081} \u2714',
+    },
+    {
+        title: '阶段 1：检验 X\u2081 \u22A5 X\u2085 | {X\u2084}',
+        desc: '条件于 <strong>X\u2084</strong>，检验 X\u2081 和 X\u2085 的条件独立性。X\u2081 到 X\u2085 的所有路径都经过 X\u2084，因此条件于 X\u2084 后两者独立。<br><br><strong>结果：条件独立！删除边 X\u2081—X\u2085。</strong>',
+        phase: 'skeleton', edges: s4, testNodes: ['X1','X5'], condNodes: ['X4'],
+        formula: 'X\u2081 \u22A5\u22A5 X\u2085 | {X\u2084} \u2714',
+    },
+    {
+        title: '阶段 1：检验 X\u2082 \u22A5 X\u2085 | {X\u2084}',
+        desc: '条件于 <strong>X\u2084</strong>，X\u2082 到 X\u2085 的路径被阻断。<br><br><strong>结果：条件独立！删除边 X\u2082—X\u2085。</strong>',
+        phase: 'skeleton', edges: s6, testNodes: ['X2','X5'], condNodes: ['X4'],
+        formula: 'X\u2082 \u22A5\u22A5 X\u2085 | {X\u2084} \u2714',
+    },
+    {
+        title: '阶段 1：检验 X\u2083 \u22A5 X\u2085 | {X\u2084}',
+        desc: '条件于 <strong>X\u2084</strong>，X\u2083 到 X\u2085 的路径同样被阻断。<br><br><strong>结果：条件独立！删除边 X\u2083—X\u2085。</strong>',
+        phase: 'skeleton', edges: s8, testNodes: ['X3','X5'], condNodes: ['X4'],
+        formula: 'X\u2083 \u22A5\u22A5 X\u2085 | {X\u2084} \u2714',
+    },
+    {
+        title: '阶段 2：检验 X\u2081 \u22A5 X\u2084 | {X\u2082, X\u2083}',
+        desc: '增大条件集大小为 2。条件于 <strong>{X\u2082, X\u2083}</strong>，X\u2081 到 X\u2084 的所有路径（X\u2081→X\u2082→X\u2084 和 X\u2081→X\u2083→X\u2084）均被阻断。<br><br><strong>结果：条件独立！删除边 X\u2081—X\u2084。</strong>',
+        phase: 'skeleton', edges: s10, testNodes: ['X1','X4'], condNodes: ['X2','X3'],
+        formula: 'X\u2081 \u22A5\u22A5 X\u2084 | {X\u2082, X\u2083} \u2714',
+    },
+    {
+        title: '骨架发现完成！',
+        desc: '经过条件独立性检验，我们得到了因果图的<strong>骨架</strong>（skeleton）：5条无向边。骨架保留了所有直接因果关系对应的边，删除了所有可被条件独立性解释的间接关联。<br><br>剩余边：X\u2081—X\u2082, X\u2081—X\u2083, X\u2082—X\u2084, X\u2083—X\u2084, X\u2084—X\u2085',
+        phase: 'skeleton', edges: s12, testNodes: [], condNodes: [],
+        formula: '骨架：5 条无向边',
+    },
+    {
+        title: '定向 V-结构（Collider）',
+        desc: '寻找<strong>V-结构</strong>（又称对撞结构/collider）。三元组 X\u2082—X\u2084—X\u2083 中，X\u2082 和 X\u2083 不相邻，且 X\u2084 <strong>不在</strong>它们的分离集 {X\u2081} 中，因此这是一个 V-结构。<br><br>定向为：<strong>X\u2082 → X\u2084 ← X\u2083</strong>',
+        phase: 'orient', edges: s13, testNodes: ['X2','X3','X4'], condNodes: [],
+        formula: 'X\u2082 → X\u2084 ← X\u2083 (V-结构)',
+    },
+    {
+        title: '应用 Meek 规则',
+        desc: '应用 <strong>Meek 规则 R1</strong>：若 X\u2082 → X\u2084 — X\u2085，且 X\u2082 与 X\u2085 不相邻，则定向为 X\u2084 → X\u2085（避免产生新的 V-结构）。<br><br>同理，X\u2083 → X\u2084 — X\u2085 也支持此定向。',
+        phase: 'rule', edges: s14, testNodes: ['X4','X5'], condNodes: [],
+        formula: 'Meek R1: X\u2084 → X\u2085',
+    },
+    {
+        title: '最终结果：CPDAG',
+        desc: 'PC算法输出<strong>完成的偏向无环图</strong>（CPDAG, Completed Partially Directed Acyclic Graph）。<br><br>确定的因果方向：X\u2082 → X\u2084 ← X\u2083, X\u2084 → X\u2085<br>无法确定的方向：X\u2081—X\u2082, X\u2081—X\u2083<br><br>X\u2081 与 X\u2082、X\u2083 之间的因果方向无法仅通过观测数据确定。',
+        phase: 'final', edges: s15, testNodes: [], condNodes: [],
+        formula: 'CPDAG = 3 条有向边 + 2 条无向边',
+    },
+];
+
+// ============================================================
+//  FCI ALGORITHM STEPS
+// ============================================================
+// FCI produces a PAG (Partial Ancestral Graph) with circle marks
+const f0 = allPairs.map(e=>({...e}));
+const f1 = f0.map(e=>({...e}));
+const f2 = setS(f1, 'X2-X3', 'r');
+const f3 = without(f2, 'X2-X3').map(e=>({...e,state:'n'}));
+const f4 = setS(f3, 'X1-X5', 'r');
+const f5 = without(f4, 'X1-X5').map(e=>({...e,state:'n'}));
+const f6 = setS(f5, 'X2-X5', 'r');
+const f7 = without(f6, 'X2-X5').map(e=>({...e,state:'n'}));
+const f8 = setS(f7, 'X3-X5', 'r');
+const f9 = without(f8, 'X3-X5').map(e=>({...e,state:'n'}));
+const f10 = setS(f9, 'X1-X4', 'r');
+const f11 = without(f10, 'X1-X4').map(e=>({...e,state:'n'}));
+// After skeleton: convert all to circle-circle marks
+const f12 = f11.map(e=>({...e, fm:'c', tm:'c', state:'h'}));
+// Possible D-Sep: no changes in this example
+const f13 = f12.map(e=>({...e, state:'n'}));
+// Orient v-structures with circle marks: X2 ○→ X4 ←○ X3
+const f14 = f13.map(e => {
+    if(e.from==='X2'&&e.to==='X4') return {...e, fm:'c', tm:'a', state:'h'};
+    if(e.from==='X3'&&e.to==='X4') return {...e, fm:'c', tm:'a', state:'h'};
+    return {...e, state:'n'};
+});
+// FCI Rule 1: X4 ○→ X5
+const f15 = f14.map(e => {
+    if(e.from==='X4'&&e.to==='X5') return {...e, fm:'c', tm:'a', state:'h'};
+    return {...e, state:'n'};
+});
+// Final PAG
+const f16 = f15.map(e=>({...e, state:'n'}));
+
+const FCI_STEPS = [
+    {
+        title: '初始化：构建完全无向图',
+        desc: 'FCI 算法（Fast Causal Inference）同样从完全无向图开始。与 PC 算法的关键区别在于：FCI <strong>不要求因果充分性假设</strong>，即允许存在未观测的共同原因（<strong>潜在混杂因子</strong>）。<br><br>FCI 的输出是 <strong>PAG</strong>（Partial Ancestral Graph，部分祖先图），使用三种端点标记：<br>• <strong>箭头 →</strong>：确定的因果方向<br>• <strong>尾 —</strong>：确定的非因果端<br>• <strong>圆圈 ○</strong>：不确定的端点（可能是箭头或尾）<br><br>FCI 的骨架发现阶段与 PC 相同，但后续会增加 Possible D-Sep 检验步骤。',
+        phase: 'skeleton', edges: f0, testNodes: [], condNodes: [],
+        formula: 'FCI: 允许存在隐变量',
+    },
+    {
+        title: '阶段 0：无条件独立性检验',
+        desc: '与 PC 算法相同，先检验所有变量对的边际独立性。所有变量对均边际相关，不删除边。',
+        phase: 'skeleton', edges: f1, testNodes: [], condNodes: [],
+    },
+    {
+        title: '条件独立性检验：X\u2082 \u22A5 X\u2083 | {X\u2081}',
+        desc: '与 PC 类似的骨架发现过程。条件于 X\u2081 后，X\u2082 和 X\u2083 条件独立。<br><br><strong>删除边 X\u2082—X\u2083。</strong> 分离集 sep(X\u2082, X\u2083) = {X\u2081}。',
+        phase: 'skeleton', edges: f2, testNodes: ['X2','X3'], condNodes: ['X1'],
+        formula: 'X\u2082 \u22A5\u22A5 X\u2083 | {X\u2081} \u2714',
+    },
+    {
+        title: '继续删除边：X\u2081—X\u2085, X\u2082—X\u2085, X\u2083—X\u2085',
+        desc: '通过条件于 X\u2084，删除 X\u2081—X\u2085、X\u2082—X\u2085、X\u2083—X\u2085 三条边。过程与 PC 相同。',
+        phase: 'skeleton', edges: f9, testNodes: [], condNodes: ['X4'],
+    },
+    {
+        title: '删除边 X\u2081—X\u2084',
+        desc: '条件于 {X\u2082, X\u2083}，X\u2081 和 X\u2084 条件独立。删除该边。<br><br><strong>初始骨架完成。</strong>',
+        phase: 'skeleton', edges: f10, testNodes: ['X1','X4'], condNodes: ['X2','X3'],
+        formula: 'X\u2081 \u22A5\u22A5 X\u2084 | {X\u2082, X\u2083} \u2714',
+    },
+    {
+        title: '转换为 PAG 标记',
+        desc: 'FCI 的核心区别：将所有无向边转换为<strong>圆圈-圆圈</strong>（○—○）标记。圆圈标记表示端点的<strong>不确定性</strong>——它可能是箭头（→）或尾（—），取决于是否存在潜在混杂因子。',
+        phase: 'orient', edges: f12, testNodes: [], condNodes: [],
+        formula: '○ 标记 = 端点不确定（可能为 → 或 —）',
+    },
+    {
+        title: 'Possible D-Sep 检验',
+        desc: 'FCI 特有步骤：<strong>Possible D-Separation</strong> 检验。对于每对相邻变量，检验是否存在更大的条件集使它们独立。<br><br>Possible-D-Sep 考虑了可能存在隐变量的情况，使用更宽泛的条件集搜索。<br><br>在本例中（无隐变量），此步骤不删除额外的边。',
+        phase: 'dsep', edges: f13, testNodes: [], condNodes: [],
+        formula: 'Possible-D-Sep 检验：无额外删边',
+    },
+    {
+        title: '定向 V-结构',
+        desc: '识别不屏蔽三元组（unshielded triples）中的 V-结构。X\u2082—X\u2084—X\u2083 中，X\u2082 和 X\u2083 不相邻，X\u2084 \u2209 sep(X\u2082,X\u2083)。<br><br>定向为 X\u2082 <strong>○→</strong> X\u2084 <strong>←○</strong> X\u2083<br><br>注意：X\u2082 和 X\u2083 端的圆圈标记保留，因为 FCI 不能确定它们是否有隐变量相关。',
+        phase: 'orient', edges: f14, testNodes: ['X2','X3','X4'], condNodes: [],
+        formula: 'X\u2082 ○→ X\u2084 ←○ X\u2083',
+    },
+    {
+        title: 'FCI 定向规则 R1',
+        desc: '应用 <strong>FCI 规则 R1</strong>：若 X\u2082 *→ X\u2084 ○—* X\u2085，且 X\u2082 和 X\u2085 不相邻，则将 X\u2084 端的圆圈变为箭头。<br><br>结果：X\u2084 <strong>○→</strong> X\u2085',
+        phase: 'rule', edges: f15, testNodes: ['X4','X5'], condNodes: [],
+        formula: 'FCI R1: X\u2084 ○→ X\u2085',
+    },
+    {
+        title: '最终结果：PAG',
+        desc: 'FCI 输出<strong>部分祖先图</strong>（PAG）。与 PC 的 CPDAG 相比：<br><br>\u2022 <strong>确定的箭头</strong>：X\u2084 处的箭头（V-结构）和 X\u2085 处的箭头<br>\u2022 <strong>圆圈标记 ○</strong>：表示该端点可能是箭头或尾——即可能存在<strong>潜在混杂因子</strong><br><br>PAG 比 CPDAG 更保守，但能正确处理存在隐变量的情况。',
+        phase: 'final', edges: f16, testNodes: [], condNodes: [],
+        formula: 'PAG：○→ 表示可能的因果方向或混杂',
+    },
+];
+
+// ============================================================
+//  NOTEARS ALGORITHM STEPS
+// ============================================================
+// Weight matrices for each iteration (5x5: W[i][j] = weight of Xi→Xj)
+const NT_WEIGHTS = [
+    // Iter 0: initial
+    [[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],
+    // Iter 1
+    [[0,.15,.12,.05,.02],[0,0,.04,.10,.01],[.03,.02,0,.14,.03],[0,.01,0,0,.12],[0,0,0,.01,0]],
+    // Iter 2
+    [[0,.35,.30,.08,.04],[0,0,.06,.25,.02],[.05,.03,0,.38,.05],[0,.02,0,0,.30],[0,0,0,.02,0]],
+    // Iter 3
+    [[0,.55,.48,.10,.05],[0,0,.07,.42,.03],[.06,.04,0,.60,.06],[0,.02,0,0,.50],[0,0,0,.03,0]],
+    // Iter 4
+    [[0,.68,.60,.09,.04],[0,0,.06,.52,.02],[.05,.03,0,.78,.05],[0,.02,0,0,.63],[0,0,0,.02,0]],
+    // Iter 5 (nearly converged)
+    [[0,.76,.68,.07,.03],[0,0,.05,.58,.02],[.04,.02,0,.86,.04],[0,.01,0,0,.72],[0,0,0,.01,0]],
+    // Iter 6 (converged)
+    [[0,.80,.70,.06,.02],[0,0,.04,.60,.01],[.03,.02,0,.90,.03],[0,.01,0,0,.75],[0,0,0,.01,0]],
+    // After thresholding (|w|<0.3 → 0)
+    [[0,.80,.70,0,0],[0,0,0,.60,0],[0,0,0,.90,0],[0,0,0,0,.75],[0,0,0,0,0]],
+];
+const NT_LOSS = [12.5, 8.2, 5.1, 2.8, 1.3, 0.5, 0.12, 0.12];
+const NT_CONSTRAINT = [0, 0.25, 0.42, 0.28, 0.12, 0.04, 0.001, 0];
+
+function weightsToEdges(W, threshold) {
+    const th = threshold || 0.01;
+    const edges = [];
+    for(let i=0;i<5;i++) for(let j=0;j<5;j++) {
+        if(Math.abs(W[i][j]) > th) {
+            edges.push(E(NODES[i].id, NODES[j].id, 't','a','w', W[i][j]));
+        }
+    }
+    return edges;
+}
+
+const NOTEARS_STEPS = [
+    {
+        title: 'NOTEARS 算法简介',
+        desc: 'NOTEARS（Non-combinatorial Optimization via Trace Exponential and Augmented lagRangian for Structure learning）是一种<strong>基于连续优化</strong>的因果发现方法（Zheng et al., NeurIPS 2018）。<br><br>与 PC/FCI 等基于约束的方法不同，NOTEARS 将离散的 DAG 搜索问题转化为<strong>连续优化问题</strong>。其核心创新是提出了一个<strong>可微的无环约束</strong>：<br><br>h(W) = tr(e<sup>W∘W</sup>) - d = 0<br><br>当且仅当 W 对应的图是 DAG 时，h(W) = 0。这使得可以使用标准的梯度优化方法（如增广拉格朗日法）来求解。<br><br>优化目标包含三部分：<strong>数据拟合</strong>（最小二乘）、<strong>稀疏惩罚</strong>（L1 正则化）和<strong>无环约束</strong>。',
+        phase: 'init', edges: [], testNodes: [], condNodes: [],
+        formula: 'min<sub>W</sub> ½‖X - XW‖²<sub>F</sub> + λ‖W‖₁<br>s.t. h(W) = tr(e<sup>W∘W</sup>) - d = 0',
+        weights: NT_WEIGHTS[0], loss: NT_LOSS[0], h: NT_CONSTRAINT[0],
+    },
+    {
+        title: '初始化：W = 0',
+        desc: '将权重矩阵 <strong>W</strong> 初始化为全零矩阵。此时图中没有任何边。<br><br>目标函数包含：<br>\u2022 <strong>数据拟合项</strong> ½‖X-XW‖²：衡量模型对数据的拟合程度<br>\u2022 <strong>稀疏惩罚</strong> λ‖W‖₁：鼓励稀疏图结构<br>\u2022 <strong>无环约束</strong> h(W)=0：确保学到的图是DAG',
+        phase: 'init', edges: weightsToEdges(NT_WEIGHTS[0]), testNodes: [], condNodes: [],
+        weights: NT_WEIGHTS[0], loss: NT_LOSS[0], h: NT_CONSTRAINT[0],
+    },
+    {
+        title: '优化迭代 1',
+        desc: '开始优化。通过<strong>增广拉格朗日方法</strong>迭代更新 W。<br><br>部分权重开始偏离零——真实的因果边对应的权重开始增长。同时也出现了一些较小的<strong>虚假权重</strong>（spurious weights）。',
+        phase: 'opt', edges: weightsToEdges(NT_WEIGHTS[1]), testNodes: [], condNodes: [],
+        weights: NT_WEIGHTS[1], loss: NT_LOSS[1], h: NT_CONSTRAINT[1],
+    },
+    {
+        title: '优化迭代 2',
+        desc: '继续优化。<strong>真实因果边的权重持续增长</strong>，图的结构逐渐浮现。损失函数明显下降。<br><br>可以观察到权重矩阵中较大的值开始聚集在真实因果边的位置。',
+        phase: 'opt', edges: weightsToEdges(NT_WEIGHTS[2]), testNodes: [], condNodes: [],
+        weights: NT_WEIGHTS[2], loss: NT_LOSS[2], h: NT_CONSTRAINT[2],
+    },
+    {
+        title: '优化迭代 3',
+        desc: '图结构越来越清晰。真实边的权重接近真实值，虚假边的权重仍然较小。<br><br>注意<strong>无环约束 h(W)</strong> 在优化过程中先增后减，最终趋近于 0。',
+        phase: 'opt', edges: weightsToEdges(NT_WEIGHTS[3]), testNodes: [], condNodes: [],
+        weights: NT_WEIGHTS[3], loss: NT_LOSS[3], h: NT_CONSTRAINT[3],
+    },
+    {
+        title: '优化迭代 4',
+        desc: '接近收敛。主要边的权重已经稳定，损失函数接近最小值。虚假权重继续减小。',
+        phase: 'opt', edges: weightsToEdges(NT_WEIGHTS[4]), testNodes: [], condNodes: [],
+        weights: NT_WEIGHTS[4], loss: NT_LOSS[4], h: NT_CONSTRAINT[4],
+    },
+    {
+        title: '优化迭代 5',
+        desc: '基本收敛。权重矩阵中的主要模式已经稳定。无环约束 h(W) ≈ 0，确保了图结构的<strong>无环性</strong>。',
+        phase: 'opt', edges: weightsToEdges(NT_WEIGHTS[5]), testNodes: [], condNodes: [],
+        weights: NT_WEIGHTS[5], loss: NT_LOSS[5], h: NT_CONSTRAINT[5],
+    },
+    {
+        title: '优化收敛',
+        desc: '优化完成，权重矩阵已收敛。但仍有一些<strong>接近零的小权重</strong>（虚假边），需要通过阈值截断去除。',
+        phase: 'opt', edges: weightsToEdges(NT_WEIGHTS[6]), testNodes: [], condNodes: [],
+        weights: NT_WEIGHTS[6], loss: NT_LOSS[6], h: NT_CONSTRAINT[6],
+    },
+    {
+        title: '阈值截断',
+        desc: '将绝对值小于 <strong>0.3</strong> 的权重设为零（阈值截断）。这一步去除了优化过程中产生的虚假小权重，只保留显著的因果边。<br><br>截断后剩余 5 条有向边。',
+        phase: 'thresh', edges: weightsToEdges(NT_WEIGHTS[7]), testNodes: [], condNodes: [],
+        formula: '阈值 τ = 0.3：|w_ij| < τ → 0',
+        weights: NT_WEIGHTS[7], loss: NT_LOSS[7], h: NT_CONSTRAINT[7],
+    },
+    {
+        title: '最终结果：估计的 DAG',
+        desc: 'NOTEARS 输出完整的<strong>有向无环图</strong>（DAG），包含因果方向和边权重：<br><br>\u2022 X\u2081 → X\u2082 (w=0.80)<br>\u2022 X\u2081 → X\u2083 (w=0.70)<br>\u2022 X\u2082 → X\u2084 (w=0.60)<br>\u2022 X\u2083 → X\u2084 (w=0.90)<br>\u2022 X\u2084 → X\u2085 (w=0.75)<br><br>与 PC/FCI 不同，NOTEARS 能直接确定<strong>所有边的方向</strong>。',
+        phase: 'final', edges: weightsToEdges(NT_WEIGHTS[7]), testNodes: [], condNodes: [],
+        formula: '完整DAG：5 条有向加权边',
+        weights: NT_WEIGHTS[7], loss: NT_LOSS[7], h: NT_CONSTRAINT[7],
+    },
+];
+
+// ============================================================
+//  ENGLISH TRANSLATIONS FOR STEPS
+// ============================================================
+const STEP_EN = {
+    pc: [
+        { title: 'Initialize: Build Complete Undirected Graph',
+          desc: 'The PC algorithm starts from a <strong>complete undirected graph</strong>, where every pair of variables is connected by an undirected edge. With 5 variables (X₁ to X₅), there are C(5,2) = 10 undirected edges.<br><br>The core idea of the PC algorithm is: if two variables have <strong>no direct causal relationship</strong>, then there must exist some conditioning set that makes them conditionally independent. Therefore, the algorithm progressively increases the conditioning set size (starting from 0), performing <strong>conditional independence tests</strong> on each pair of adjacent variables, removing the edge if conditional independence is found.<br><br>This process is called <strong>Skeleton Discovery</strong>, the first phase of the PC algorithm.',
+          formula: 'Complete graph: C(5,2) = 10 edges' },
+        { title: 'Phase 0: Marginal Independence Tests',
+          desc: 'First, test <strong>marginal independence</strong> (unconditional) for all variable pairs. In this example, due to the true causal structure, all variable pairs are marginally dependent, so <strong>no edges are removed</strong>.',
+          formula: '∀ i≠j : X_i ⊥⊥ X_j | ∅ → all dependent' },
+        { title: 'Phase 1: Test X\u2082 \u22A5 X\u2083 | {X\u2081}',
+          desc: 'Conditioning on <strong>X\u2081</strong>, test conditional independence of <strong>X\u2082</strong> and <strong>X\u2083</strong>. Since X\u2081 is the common cause of X\u2082 and X\u2083, conditioning on X\u2081 blocks the association between X\u2082 and X\u2083.<br><br><strong>Result: Conditionally independent! Remove edge X\u2082—X\u2083.</strong>',
+          formula: 'X\u2082 \u22A5\u22A5 X\u2083 | {X\u2081} \u2714' },
+        { title: 'Phase 1: Test X\u2081 \u22A5 X\u2085 | {X\u2084}',
+          desc: 'Conditioning on <strong>X\u2084</strong>, test conditional independence of X\u2081 and X\u2085. All paths from X\u2081 to X\u2085 pass through X\u2084, so conditioning on X\u2084 makes them independent.<br><br><strong>Result: Conditionally independent! Remove edge X\u2081—X\u2085.</strong>',
+          formula: 'X\u2081 \u22A5\u22A5 X\u2085 | {X\u2084} \u2714' },
+        { title: 'Phase 1: Test X\u2082 \u22A5 X\u2085 | {X\u2084}',
+          desc: 'Conditioning on <strong>X\u2084</strong>, the path from X\u2082 to X\u2085 is blocked.<br><br><strong>Result: Conditionally independent! Remove edge X\u2082—X\u2085.</strong>',
+          formula: 'X\u2082 \u22A5\u22A5 X\u2085 | {X\u2084} \u2714' },
+        { title: 'Phase 1: Test X\u2083 \u22A5 X\u2085 | {X\u2084}',
+          desc: 'Conditioning on <strong>X\u2084</strong>, the path from X\u2083 to X\u2085 is similarly blocked.<br><br><strong>Result: Conditionally independent! Remove edge X\u2083—X\u2085.</strong>',
+          formula: 'X\u2083 \u22A5\u22A5 X\u2085 | {X\u2084} \u2714' },
+        { title: 'Phase 2: Test X\u2081 \u22A5 X\u2084 | {X\u2082, X\u2083}',
+          desc: 'Increase conditioning set size to 2. Conditioning on <strong>{X\u2082, X\u2083}</strong>, all paths from X\u2081 to X\u2084 (X\u2081→X\u2082→X\u2084 and X\u2081→X\u2083→X\u2084) are blocked.<br><br><strong>Result: Conditionally independent! Remove edge X\u2081—X\u2084.</strong>',
+          formula: 'X\u2081 \u22A5\u22A5 X\u2084 | {X\u2082, X\u2083} \u2714' },
+        { title: 'Skeleton Discovery Complete!',
+          desc: 'After conditional independence tests, we obtain the <strong>skeleton</strong> of the causal graph: 5 undirected edges. The skeleton retains all edges corresponding to direct causal relationships and removes all indirect associations explainable by conditional independence.<br><br>Remaining edges: X\u2081—X\u2082, X\u2081—X\u2083, X\u2082—X\u2084, X\u2083—X\u2084, X\u2084—X\u2085',
+          formula: 'Skeleton: 5 undirected edges' },
+        { title: 'Orient V-Structures (Colliders)',
+          desc: 'Identify <strong>V-structures</strong> (colliders). In the triple X\u2082—X\u2084—X\u2083, X\u2082 and X\u2083 are non-adjacent, and X\u2084 is <strong>NOT</strong> in their separating set {X\u2081}, so this is a V-structure.<br><br>Orient as: <strong>X\u2082 → X\u2084 ← X\u2083</strong>',
+          formula: 'X\u2082 → X\u2084 ← X\u2083 (V-structure)' },
+        { title: 'Apply Meek Rules',
+          desc: 'Apply <strong>Meek Rule R1</strong>: If X\u2082 → X\u2084 — X\u2085, and X\u2082 and X\u2085 are non-adjacent, then orient as X\u2084 → X\u2085 (to avoid creating a new V-structure).<br><br>Similarly, X\u2083 → X\u2084 — X\u2085 also supports this orientation.',
+          formula: 'Meek R1: X\u2084 → X\u2085' },
+        { title: 'Final Result: CPDAG',
+          desc: 'The PC algorithm outputs a <strong>CPDAG</strong> (Completed Partially Directed Acyclic Graph).<br><br>Determined causal directions: X\u2082 → X\u2084 ← X\u2083, X\u2084 → X\u2085<br>Undetermined directions: X\u2081—X\u2082, X\u2081—X\u2083<br><br>The causal direction between X\u2081 and X\u2082/X\u2083 cannot be determined from observational data alone.',
+          formula: 'CPDAG = 3 directed + 2 undirected edges' },
+    ],
+    fci: [
+        { title: 'Initialize: Build Complete Undirected Graph',
+          desc: 'The FCI algorithm (Fast Causal Inference) also starts from a complete undirected graph. The key difference from PC is that FCI <strong>does not require the causal sufficiency assumption</strong>, allowing for unobserved common causes (<strong>latent confounders</strong>).<br><br>FCI outputs a <strong>PAG</strong> (Partial Ancestral Graph) using three endpoint marks:<br>• <strong>Arrowhead →</strong>: definite causal direction<br>• <strong>Tail —</strong>: definite non-causal end<br>• <strong>Circle ○</strong>: uncertain endpoint (could be arrowhead or tail)<br><br>FCI\'s skeleton discovery phase is the same as PC, but it adds a Possible D-Sep test step afterward.',
+          formula: 'FCI: allows latent variables' },
+        { title: 'Phase 0: Marginal Independence Tests',
+          desc: 'Same as PC: first test marginal independence for all variable pairs. All pairs are marginally dependent, so no edges are removed.' },
+        { title: 'Conditional Independence: X\u2082 \u22A5 X\u2083 | {X\u2081}',
+          desc: 'Similar skeleton discovery as PC. Conditioning on X\u2081, X\u2082 and X\u2083 are conditionally independent.<br><br><strong>Remove edge X\u2082—X\u2083.</strong> Separating set sep(X\u2082, X\u2083) = {X\u2081}.',
+          formula: 'X\u2082 \u22A5\u22A5 X\u2083 | {X\u2081} \u2714' },
+        { title: 'Continue Removing: X\u2081—X\u2085, X\u2082—X\u2085, X\u2083—X\u2085',
+          desc: 'By conditioning on X\u2084, remove edges X\u2081—X\u2085, X\u2082—X\u2085, X\u2083—X\u2085. Same process as PC.' },
+        { title: 'Remove Edge X\u2081—X\u2084',
+          desc: 'Conditioning on {X\u2082, X\u2083}, X\u2081 and X\u2084 are conditionally independent. Remove this edge.<br><br><strong>Initial skeleton complete.</strong>',
+          formula: 'X\u2081 \u22A5\u22A5 X\u2084 | {X\u2082, X\u2083} \u2714' },
+        { title: 'Convert to PAG Marks',
+          desc: 'Key difference in FCI: convert all undirected edges to <strong>circle-circle</strong> (○—○) marks. Circle marks represent <strong>endpoint uncertainty</strong> — the endpoint could be an arrowhead (→) or a tail (—), depending on whether latent confounders exist.',
+          formula: '○ mark = uncertain endpoint (could be → or —)' },
+        { title: 'Possible D-Sep Test',
+          desc: 'FCI-specific step: <strong>Possible D-Separation</strong> test. For each pair of adjacent variables, check whether a larger conditioning set makes them independent.<br><br>Possible-D-Sep accounts for possible latent variables by using a broader conditioning set search.<br><br>In this example (no latent variables), this step removes no additional edges.',
+          formula: 'Possible-D-Sep test: no additional removals' },
+        { title: 'Orient V-Structures',
+          desc: 'Identify V-structures in unshielded triples. In X\u2082—X\u2084—X\u2083, X\u2082 and X\u2083 are non-adjacent, X\u2084 \u2209 sep(X\u2082,X\u2083).<br><br>Orient as X\u2082 <strong>○→</strong> X\u2084 <strong>←○</strong> X\u2083<br><br>Note: Circle marks at X\u2082 and X\u2083 endpoints are preserved because FCI cannot determine whether they have latent variable associations.',
+          formula: 'X\u2082 ○→ X\u2084 ←○ X\u2083' },
+        { title: 'FCI Orientation Rule R1',
+          desc: 'Apply <strong>FCI Rule R1</strong>: If X\u2082 *→ X\u2084 ○—* X\u2085, and X\u2082 and X\u2085 are non-adjacent, then change the circle at X\u2084\'s end to an arrowhead.<br><br>Result: X\u2084 <strong>○→</strong> X\u2085',
+          formula: 'FCI R1: X\u2084 ○→ X\u2085' },
+        { title: 'Final Result: PAG',
+          desc: 'FCI outputs a <strong>PAG</strong> (Partial Ancestral Graph). Compared to PC\'s CPDAG:<br><br>\u2022 <strong>Definite arrowheads</strong>: Arrows at X\u2084 (V-structure) and X\u2085<br>\u2022 <strong>Circle marks ○</strong>: Indicate the endpoint could be an arrowhead or tail — i.e., possible <strong>latent confounders</strong><br><br>PAG is more conservative than CPDAG but correctly handles scenarios with latent variables.',
+          formula: 'PAG: ○→ indicates possible causal direction or confounding' },
+    ],
+    notears: [
+        { title: 'NOTEARS Algorithm Overview',
+          desc: 'NOTEARS (Non-combinatorial Optimization via Trace Exponential and Augmented lagRangian for Structure learning) is a <strong>continuous optimization-based</strong> causal discovery method (Zheng et al., NeurIPS 2018).<br><br>Unlike constraint-based methods like PC/FCI, NOTEARS transforms the discrete DAG search into a <strong>continuous optimization problem</strong>. Its core innovation is a <strong>differentiable acyclicity constraint</strong>:<br><br>h(W) = tr(e<sup>W∘W</sup>) - d = 0<br><br>h(W) = 0 if and only if the graph corresponding to W is a DAG. This enables the use of standard gradient optimization methods (e.g., Augmented Lagrangian).<br><br>The optimization objective has three components: <strong>data fitting</strong> (least squares), <strong>sparsity penalty</strong> (L1 regularization), and <strong>acyclicity constraint</strong>.',
+          formula: 'min<sub>W</sub> ½‖X - XW‖²<sub>F</sub> + λ‖W‖₁<br>s.t. h(W) = tr(e<sup>W∘W</sup>) - d = 0' },
+        { title: 'Initialize: W = 0',
+          desc: 'Initialize weight matrix <strong>W</strong> to all zeros. No edges in the graph yet.<br><br>The objective function contains:<br>\u2022 <strong>Data fitting term</strong> ½‖X-XW‖²: Measures how well the model fits the data<br>\u2022 <strong>Sparsity penalty</strong> λ‖W‖₁: Encourages sparse graph structure<br>\u2022 <strong>Acyclicity constraint</strong> h(W)=0: Ensures the learned graph is a DAG' },
+        { title: 'Optimization Iteration 1',
+          desc: 'Begin optimization. Iteratively update W using the <strong>Augmented Lagrangian method</strong>.<br><br>Some weights start deviating from zero — weights corresponding to true causal edges begin to grow. Some small <strong>spurious weights</strong> also appear.' },
+        { title: 'Optimization Iteration 2',
+          desc: 'Continue optimizing. <strong>True causal edge weights keep growing</strong>, and the graph structure gradually emerges. The loss function decreases noticeably.<br><br>Larger weight values begin clustering at positions of true causal edges.' },
+        { title: 'Optimization Iteration 3',
+          desc: 'Graph structure becomes increasingly clear. True edge weights approach their real values while spurious edge weights remain small.<br><br>Note that the <strong>acyclicity constraint h(W)</strong> first increases then decreases during optimization, eventually approaching 0.' },
+        { title: 'Optimization Iteration 4',
+          desc: 'Approaching convergence. Main edge weights have stabilized, loss function is near its minimum. Spurious weights continue to decrease.' },
+        { title: 'Optimization Iteration 5',
+          desc: 'Nearly converged. The main patterns in the weight matrix have stabilized. Acyclicity constraint h(W) ≈ 0, ensuring the graph structure is <strong>acyclic</strong>.' },
+        { title: 'Optimization Converged',
+          desc: 'Optimization complete, weight matrix has converged. However, some <strong>near-zero small weights</strong> (spurious edges) remain and need to be removed via thresholding.' },
+        { title: 'Thresholding',
+          desc: 'Set weights with absolute value less than <strong>0.3</strong> to zero (thresholding). This step removes spurious small weights produced during optimization, keeping only significant causal edges.<br><br>After thresholding: 5 directed edges remain.',
+          formula: 'Threshold τ = 0.3: |w_ij| < τ → 0' },
+        { title: 'Final Result: Estimated DAG',
+          desc: 'NOTEARS outputs a complete <strong>DAG</strong> (Directed Acyclic Graph) with causal directions and edge weights:<br><br>\u2022 X\u2081 → X\u2082 (w=0.80)<br>\u2022 X\u2081 → X\u2083 (w=0.70)<br>\u2022 X\u2082 → X\u2084 (w=0.60)<br>\u2022 X\u2083 → X\u2084 (w=0.90)<br>\u2022 X\u2084 → X\u2085 (w=0.75)<br><br>Unlike PC/FCI, NOTEARS can directly determine <strong>all edge directions</strong>.',
+          formula: 'Complete DAG: 5 directed weighted edges' },
+    ],
+};
+
+const UI_TEXT = {
+    main_title: { zh: '因果发现算法可视化', en: 'Causal Discovery Visualization' },
+    main_subtitle: { zh: '因果发现算法可视化 — PC / FCI / NOTEARS', en: 'Causal Discovery Algorithm Visualization — PC / FCI / NOTEARS' },
+    tab_pc: { zh: 'PC 算法', en: 'PC Algorithm' },
+    tab_fci: { zh: 'FCI 算法', en: 'FCI Algorithm' },
+    tab_notears: { zh: 'NOTEARS 算法', en: 'NOTEARS' },
+    step_prefix: { zh: '步骤', en: 'Step' },
+    label_speed: { zh: '速度', en: 'Speed' },
+    label_true_graph: { zh: '显示真实因果图 (Ground Truth)', en: 'Show Ground Truth Graph' },
+    btn_first: { zh: '第一步', en: 'First' },
+    btn_prev: { zh: '上一步', en: 'Previous' },
+    btn_next: { zh: '下一步', en: 'Next' },
+    btn_last: { zh: '最后一步', en: 'Last' },
+    btn_play: { zh: '播放/暂停', en: 'Play/Pause' },
+    legend_undirected: { zh: '无向边', en: 'Undirected' },
+    legend_directed: { zh: '有向边 →', en: 'Directed →' },
+    legend_circle: { zh: '○ 圆圈标记', en: '○ Circle mark' },
+    legend_removing: { zh: '待删除', en: 'Removing' },
+    legend_new: { zh: '新定向', en: 'Newly oriented' },
+    legend_weighted: { zh: '加权有向边', en: 'Weighted directed' },
+    legend_weak: { zh: '弱权重边', en: 'Weak weight' },
+    legend_test_node: { zh: '检验节点', en: 'Test node' },
+    legend_cond_set: { zh: '条件集', en: 'Cond. set' },
+    weight_matrix_title: { zh: '权重矩阵 W', en: 'Weight Matrix W' },
+    metric_loss: { zh: '损失 Loss', en: 'Loss' },
+    metric_h: { zh: '无环约束 h(W)', en: 'Acyclicity h(W)' },
+};
+
+function t(key) { return (UI_TEXT[key] && UI_TEXT[key][lang]) || key; }
+
+// ============================================================
+//  ALGORITHM DESCRIPTIONS (DETAILED, BILINGUAL)
+// ============================================================
+const ALGO_DESC = {
+    pc: {
+        zh: `<div class="algo-intro-detail">
+<h4>PC 算法（Peter-Clark Algorithm）</h4>
+<p>PC 算法是因果发现领域最经典的<strong>基于约束（constraint-based）</strong>方法，由 Peter Spirtes 和 Clark Glymour 于 1991 年提出。其核心思想是：通过统计数据中的<strong>条件独立性</strong>关系来推断变量之间的因果结构。</p>
+
+<h4>核心原理</h4>
+<p>PC 算法基于以下关键概念：</p>
+<ul>
+<li><strong>d-分离（d-separation）</strong>：在 DAG 中，如果条件集 Z 阻断了 X 到 Y 的所有路径，则 X 和 Y 被 Z d-分离。根据因果马尔可夫条件，d-分离意味着条件独立。</li>
+<li><strong>忠实性假设（Faithfulness）</strong>：数据中的所有条件独立关系都且仅由 DAG 的 d-分离关系产生——即不存在"巧合"的独立性。</li>
+<li><strong>因果充分性（Causal Sufficiency）</strong>：假设不存在未观测的共同原因（隐变量）。</li>
+</ul>
+
+<h4>算法三阶段</h4>
+<div class="highlight-box">
+<strong>阶段一：骨架发现</strong> — 从完全无向图出发，逐步增大条件集大小（0, 1, 2, ...），对每对相邻变量进行条件独立性检验。若发现条件独立，则删除该边并记录分离集。<br><br>
+<strong>阶段二：V-结构定向</strong> — 对于每个不屏蔽三元组 X—Z—Y（X 和 Y 不相邻），若 Z 不在 X 和 Y 的分离集中，则定向为 X→Z←Y（对撞结构/collider）。<br><br>
+<strong>阶段三：Meek 规则传播</strong> — 反复应用 Meek 的四条定向规则（R1-R4），在不产生新 V-结构和有向环的前提下，尽可能多地确定边的方向。
+</div>
+
+<h4>输出与局限</h4>
+<ul>
+<li><strong>输出</strong>：CPDAG（Completed Partially Directed Acyclic Graph），即马尔可夫等价类的图表示。有向边表示确定的因果方向，无向边表示方向不可识别。</li>
+<li><strong>复杂度</strong>：最坏情况 O(p^d)，其中 p 为变量数，d 为图的最大度。在稀疏图上效率较高。</li>
+<li><strong>局限</strong>：假设无隐变量；对条件独立性检验的准确性敏感；在小样本下可能不稳定。</li>
+</ul>
+<p class="ref">参考：Spirtes, P., Glymour, C., & Scheines, R. (2000). <em>Causation, Prediction, and Search</em>. MIT Press.</p>
+</div>`,
+        en: `<div class="algo-intro-detail">
+<h4>PC Algorithm (Peter-Clark Algorithm)</h4>
+<p>The PC algorithm is the most classic <strong>constraint-based</strong> method in causal discovery, proposed by Peter Spirtes and Clark Glymour in 1991. Its core idea is to infer causal structure among variables by testing <strong>conditional independence</strong> relationships in statistical data.</p>
+
+<h4>Core Principles</h4>
+<p>The PC algorithm is built on these key concepts:</p>
+<ul>
+<li><strong>d-separation</strong>: In a DAG, if a conditioning set Z blocks all paths from X to Y, then X and Y are d-separated by Z. By the Causal Markov Condition, d-separation implies conditional independence.</li>
+<li><strong>Faithfulness Assumption</strong>: All and only the conditional independencies in the data are entailed by d-separation in the DAG — i.e., no "accidental" independencies exist.</li>
+<li><strong>Causal Sufficiency</strong>: Assumes no unobserved common causes (latent confounders).</li>
+</ul>
+
+<h4>Three Phases</h4>
+<div class="highlight-box">
+<strong>Phase 1: Skeleton Discovery</strong> — Starting from a complete undirected graph, incrementally increase the conditioning set size (0, 1, 2, ...). For each pair of adjacent variables, perform conditional independence tests. If conditional independence is found, remove the edge and record the separating set.<br><br>
+<strong>Phase 2: V-Structure Orientation</strong> — For each unshielded triple X—Z—Y (where X and Y are non-adjacent), if Z is NOT in the separating set of X and Y, orient as X→Z←Y (collider).<br><br>
+<strong>Phase 3: Meek Rules Propagation</strong> — Repeatedly apply Meek's four orientation rules (R1-R4) to orient as many edges as possible without creating new V-structures or directed cycles.
+</div>
+
+<h4>Output & Limitations</h4>
+<ul>
+<li><strong>Output</strong>: CPDAG (Completed Partially Directed Acyclic Graph), the graphical representation of a Markov equivalence class. Directed edges indicate definite causal directions; undirected edges indicate unidentifiable directions.</li>
+<li><strong>Complexity</strong>: Worst case O(p^d), where p is the number of variables and d is the maximum degree. Efficient on sparse graphs.</li>
+<li><strong>Limitations</strong>: Assumes no latent variables; sensitive to accuracy of independence tests; may be unstable with small samples.</li>
+</ul>
+<p class="ref">Reference: Spirtes, P., Glymour, C., & Scheines, R. (2000). <em>Causation, Prediction, and Search</em>. MIT Press.</p>
+</div>`
+    },
+    fci: {
+        zh: `<div class="algo-intro-detail">
+<h4>FCI 算法（Fast Causal Inference）</h4>
+<p>FCI 算法由 Spirtes、Meek 和 Richardson 于 1999 年提出，是 PC 算法的重要扩展。其最大特点是<strong>不要求因果充分性假设</strong>——即允许存在未观测的共同原因（隐变量/潜在混杂因子）和选择偏差。</p>
+
+<h4>核心原理</h4>
+<ul>
+<li><strong>祖先图（Ancestral Graph）</strong>：FCI 使用 MAG（Maximal Ancestral Graph）来表示可能存在隐变量的因果结构。MAG 中的双向边 X↔Y 表示存在未观测的共同原因。</li>
+<li><strong>PAG（Partial Ancestral Graph）</strong>：FCI 的输出是 PAG，它是所有与数据一致的 MAG 的等价类表示。PAG 使用三种端点标记：箭头（→）、尾（—）和圆圈（○）。</li>
+<li><strong>圆圈标记 ○</strong>：表示端点的不确定性——在某些等价的 MAG 中它是箭头，在另一些中它是尾。这种不确定性通常源于可能存在的隐变量。</li>
+</ul>
+
+<h4>算法流程</h4>
+<div class="highlight-box">
+<strong>步骤一：初始骨架发现</strong> — 与 PC 算法相同，通过条件独立性检验逐步删除边，得到初始骨架。<br><br>
+<strong>步骤二：Possible D-Sep 检验</strong> — FCI 特有步骤。对于每对相邻变量 X 和 Y，计算 Possible-D-Sep(X,Y) 集合（考虑了可能的隐变量路径），并检验是否存在使 X⊥Y 的条件集。这一步可能删除初始骨架中的额外边。<br><br>
+<strong>步骤三：端点标记初始化</strong> — 将所有剩余边的端点标记为圆圈（○—○），表示初始的不确定性。<br><br>
+<strong>步骤四：V-结构定向</strong> — 识别不屏蔽三元组中的 V-结构，将箭头端标记为确定的箭头。<br><br>
+<strong>步骤五：FCI 定向规则</strong> — 应用 10 条 FCI 定向规则（R1-R10），逐步将圆圈标记替换为确定的箭头或尾。
+</div>
+
+<h4>与 PC 的关键区别</h4>
+<ul>
+<li><strong>更保守的输出</strong>：由于考虑了隐变量的可能性，FCI 的输出通常比 PC 更保守（更多圆圈标记）。</li>
+<li><strong>更广泛的适用性</strong>：FCI 不要求因果充分性，适用于可能存在未观测混杂因子的场景。</li>
+<li><strong>更高的计算成本</strong>：Possible D-Sep 检验增加了计算复杂度。</li>
+</ul>
+<p class="ref">参考：Spirtes, P., Meek, C., & Richardson, T. (1999). An algorithm for causal inference in the presence of latent variables and selection bias. <em>In Computation, Causation, and Discovery</em>. MIT Press.</p>
+</div>`,
+        en: `<div class="algo-intro-detail">
+<h4>FCI Algorithm (Fast Causal Inference)</h4>
+<p>The FCI algorithm, proposed by Spirtes, Meek, and Richardson in 1999, is an important extension of the PC algorithm. Its key feature is that it <strong>does not require the causal sufficiency assumption</strong> — it allows for unobserved common causes (latent confounders) and selection bias.</p>
+
+<h4>Core Principles</h4>
+<ul>
+<li><strong>Ancestral Graphs</strong>: FCI uses MAGs (Maximal Ancestral Graphs) to represent causal structures with possible latent variables. A bidirected edge X↔Y in a MAG indicates an unobserved common cause.</li>
+<li><strong>PAG (Partial Ancestral Graph)</strong>: FCI outputs a PAG, which represents the equivalence class of all MAGs consistent with the data. PAGs use three endpoint marks: arrowhead (→), tail (—), and circle (○).</li>
+<li><strong>Circle mark ○</strong>: Represents endpoint uncertainty — in some equivalent MAGs it is an arrowhead, in others it is a tail. This uncertainty typically arises from possible latent variables.</li>
+</ul>
+
+<h4>Algorithm Workflow</h4>
+<div class="highlight-box">
+<strong>Step 1: Initial Skeleton Discovery</strong> — Same as PC: remove edges via conditional independence tests to obtain an initial skeleton.<br><br>
+<strong>Step 2: Possible D-Sep Test</strong> — Unique to FCI. For each pair of adjacent variables X and Y, compute the Possible-D-Sep(X,Y) set (accounting for possible latent variable paths), and test whether a conditioning set exists that makes X⊥Y. This step may remove additional edges from the initial skeleton.<br><br>
+<strong>Step 3: Endpoint Initialization</strong> — Mark all remaining edge endpoints as circles (○—○), representing initial uncertainty.<br><br>
+<strong>Step 4: V-Structure Orientation</strong> — Identify V-structures in unshielded triples and mark arrowhead endpoints as definite arrows.<br><br>
+<strong>Step 5: FCI Orientation Rules</strong> — Apply 10 FCI orientation rules (R1-R10) to progressively replace circle marks with definite arrowheads or tails.
+</div>
+
+<h4>Key Differences from PC</h4>
+<ul>
+<li><strong>More conservative output</strong>: Because it accounts for possible latent variables, FCI output is typically more conservative than PC (more circle marks).</li>
+<li><strong>Broader applicability</strong>: FCI does not require causal sufficiency, making it suitable for scenarios with possible unobserved confounders.</li>
+<li><strong>Higher computational cost</strong>: The Possible D-Sep test adds computational complexity.</li>
+</ul>
+<p class="ref">Reference: Spirtes, P., Meek, C., & Richardson, T. (1999). An algorithm for causal inference in the presence of latent variables and selection bias. <em>In Computation, Causation, and Discovery</em>. MIT Press.</p>
+</div>`
+    },
+    notears: {
+        zh: `<div class="algo-intro-detail">
+<h4>NOTEARS 算法</h4>
+<p>NOTEARS（<strong>N</strong>on-combinatorial <strong>O</strong>ptimization via <strong>T</strong>race <strong>E</strong>xponential and <strong>A</strong>ugmented lagrangian for <strong>S</strong>tructure learning）由 Zheng 等人于 2018 年在 NeurIPS 上提出，是因果发现领域的一个突破性方法。</p>
+
+<h4>核心创新</h4>
+<p>传统的基于评分（score-based）的因果发现方法需要在<strong>超指数级</strong>的 DAG 空间中搜索（n 个节点有超过 2^(n(n-1)/2) 种可能的 DAG），这是一个 NP-hard 问题。NOTEARS 的核心创新在于：</p>
+<div class="highlight-box">
+将离散的 DAG 结构搜索问题转化为<strong>连续优化问题</strong>，通过一个巧妙的<strong>可微无环约束</strong>来保证解是 DAG：<br><br>
+<strong>h(W) = tr(e<sup>W∘W</sup>) - d = 0</strong><br><br>
+其中 W 是加权邻接矩阵，∘ 表示 Hadamard 积（逐元素平方），e<sup>A</sup> 是矩阵指数，d 是变量个数。当且仅当 W 对应的图是 DAG 时，h(W) = 0。
+</div>
+
+<h4>优化目标</h4>
+<p>完整的优化问题为：</p>
+<ul>
+<li><strong>数据拟合项</strong> ½‖X - XW‖²<sub>F</sub>：假设线性结构方程模型 X = XW + ε，最小化残差。</li>
+<li><strong>稀疏惩罚</strong> λ‖W‖₁：L1 正则化，鼓励稀疏的图结构（少量因果边）。</li>
+<li><strong>无环约束</strong> h(W) = 0：确保学到的图是有向无环图。</li>
+</ul>
+
+<h4>求解方法</h4>
+<p>使用<strong>增广拉格朗日方法（Augmented Lagrangian Method）</strong>求解：</p>
+<ul>
+<li>引入拉格朗日乘子 α 和惩罚参数 ρ，将等式约束转化为惩罚项</li>
+<li>交替优化 W（使用 L-BFGS 等梯度方法）和更新 α、ρ</li>
+<li>随着迭代进行，ρ 逐渐增大，迫使 h(W) → 0</li>
+</ul>
+
+<h4>与约束方法的对比</h4>
+<ul>
+<li><strong>优势</strong>：能确定所有边的方向（不产生等价类）；能估计因果效应的强度（边权重）；可扩展到非线性模型。</li>
+<li><strong>局限</strong>：假设线性高斯模型（基础版本）；对噪声分布敏感；阈值选择影响结果；不处理隐变量。</li>
+</ul>
+<p class="ref">参考：Zheng, X., Aragam, B., Ravikumar, P., & Xing, E. P. (2018). DAGs with NO TEARS: Continuous optimization for structure learning. <em>NeurIPS</em>.</p>
+</div>`,
+        en: `<div class="algo-intro-detail">
+<h4>NOTEARS Algorithm</h4>
+<p>NOTEARS (<strong>N</strong>on-combinatorial <strong>O</strong>ptimization via <strong>T</strong>race <strong>E</strong>xponential and <strong>A</strong>ugmented lagrangian for <strong>S</strong>tructure learning) was proposed by Zheng et al. at NeurIPS 2018, representing a breakthrough in causal discovery.</p>
+
+<h4>Core Innovation</h4>
+<p>Traditional score-based causal discovery methods require searching over a <strong>super-exponential</strong> DAG space (n nodes yield more than 2^(n(n-1)/2) possible DAGs), which is NP-hard. The core innovation of NOTEARS is:</p>
+<div class="highlight-box">
+Transforming the discrete DAG structure search into a <strong>continuous optimization problem</strong> via a smooth <strong>differentiable acyclicity constraint</strong>:<br><br>
+<strong>h(W) = tr(e<sup>W∘W</sup>) - d = 0</strong><br><br>
+where W is the weighted adjacency matrix, ∘ denotes the Hadamard product (element-wise squaring), e<sup>A</sup> is the matrix exponential, and d is the number of variables. h(W) = 0 if and only if the graph corresponding to W is a DAG.
+</div>
+
+<h4>Optimization Objective</h4>
+<p>The full optimization problem is:</p>
+<ul>
+<li><strong>Data fitting term</strong> ½‖X - XW‖²<sub>F</sub>: Assuming a linear SEM X = XW + ε, minimize the residual.</li>
+<li><strong>Sparsity penalty</strong> λ‖W‖₁: L1 regularization encouraging sparse graph structure (few causal edges).</li>
+<li><strong>Acyclicity constraint</strong> h(W) = 0: Ensures the learned graph is a DAG.</li>
+</ul>
+
+<h4>Solution Method</h4>
+<p>Solved using the <strong>Augmented Lagrangian Method</strong>:</p>
+<ul>
+<li>Introduce Lagrange multiplier α and penalty parameter ρ to convert the equality constraint into a penalty term</li>
+<li>Alternately optimize W (using gradient methods like L-BFGS) and update α, ρ</li>
+<li>As iterations proceed, ρ gradually increases, forcing h(W) → 0</li>
+</ul>
+
+<h4>Comparison with Constraint-Based Methods</h4>
+<ul>
+<li><strong>Advantages</strong>: Can determine all edge directions (no equivalence classes); can estimate causal effect strengths (edge weights); extensible to nonlinear models.</li>
+<li><strong>Limitations</strong>: Assumes linear Gaussian model (basic version); sensitive to noise distribution; threshold selection affects results; does not handle latent variables.</li>
+</ul>
+<p class="ref">Reference: Zheng, X., Aragam, B., Ravikumar, P., & Xing, E. P. (2018). DAGs with NO TEARS: Continuous optimization for structure learning. <em>NeurIPS</em>.</p>
+</div>`
+    },
+};
+
+// ============================================================
+//  STATE
+// ============================================================
+const ALGOS = { pc: PC_STEPS, fci: FCI_STEPS, notears: NOTEARS_STEPS };
+let currentAlgo = 'pc';
+let currentStepIdx = { pc: 0, fci: 0, notears: 0 };
+let playing = false;
+let playInterval = null;
+let speed = 3;
+let showTrue = false;
+
+// ============================================================
+//  SVG RENDERING
+// ============================================================
+function createSVG(tag) {
+    return document.createElementNS('http://www.w3.org/2000/svg', tag);
+}
+
+function getNode(id) { return NODES.find(n => n.id === id); }
+
+function calcEndpoints(n1, n2, offset) {
+    const dx = n2.x - n1.x, dy = n2.y - n1.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if(dist === 0) return {x1:n1.x,y1:n1.y,x2:n2.x,y2:n2.y,angle:0};
+    const ux = dx/dist, uy = dy/dist;
+    const r = offset || NODE_R;
+    return {
+        x1: n1.x + ux*(r+2), y1: n1.y + uy*(r+2),
+        x2: n2.x - ux*(r+2), y2: n2.y - uy*(r+2),
+        angle: Math.atan2(dy, dx),
+    };
+}
+
+function drawArrow(parent, x, y, angle, color) {
+    const p = createSVG('polygon');
+    const s = ARROW_SIZE;
+    const p1x = x, p1y = y;
+    const p2x = x - s*Math.cos(angle - Math.PI/6.5), p2y = y - s*Math.sin(angle - Math.PI/6.5);
+    const p3x = x - s*Math.cos(angle + Math.PI/6.5), p3y = y - s*Math.sin(angle + Math.PI/6.5);
+    p.setAttribute('points', `${p1x},${p1y} ${p2x},${p2y} ${p3x},${p3y}`);
+    p.setAttribute('fill', color);
+    parent.appendChild(p);
+}
+
+function drawCircleMark(parent, x, y, angle, color) {
+    const r = 5;
+    const cx = x - r * Math.cos(angle);
+    const cy = y - r * Math.sin(angle);
+    const c = createSVG('circle');
+    c.setAttribute('cx', cx);
+    c.setAttribute('cy', cy);
+    c.setAttribute('r', r);
+    c.setAttribute('fill', 'white');
+    c.setAttribute('stroke', color);
+    c.setAttribute('stroke-width', 2.5);
+    parent.appendChild(c);
+}
+
+function getEdgeColor(edge) {
+    if(edge.state === 'r') return COLORS.removing;
+    if(edge.state === 'h') return COLORS.highlight;
+    if(edge.state === 'w') {
+        const w = Math.min(Math.abs(edge.weight || 0), 1);
+        const intensity = Math.floor(50 + w * 150);
+        return `rgb(${99-Math.floor(w*60)}, ${102-Math.floor(w*60)}, ${241})`;
+    }
+    if(edge.fm === 't' && edge.tm === 'a') return COLORS.directed;
+    if(edge.fm === 'c' || edge.tm === 'c') return '#8b5cf6';
+    return COLORS.normal;
+}
+
+function getEdgeWidth(edge) {
+    if(edge.state === 'w' && edge.weight) return Math.max(1.5, Math.abs(edge.weight) * 5);
+    if(edge.state === 'h') return 3;
+    return 2.5;
+}
+
+function getEdgeDash(edge) {
+    if(edge.state === 'r') return '6,4';
+    return 'none';
+}
+
+function drawEdge(svg, edge) {
+    const n1 = getNode(edge.from), n2 = getNode(edge.to);
+    if(!n1 || !n2) return;
+    const ep = calcEndpoints(n1, n2);
+    const g = createSVG('g');
+    const color = getEdgeColor(edge);
+    const width = getEdgeWidth(edge);
+
+    if(edge.state === 'r') g.classList.add('removing-edge');
+
+    // Main line
+    const line = createSVG('line');
+    let lx1 = ep.x1, ly1 = ep.y1, lx2 = ep.x2, ly2 = ep.y2;
+    // Pull back endpoints for marks
+    const ux = Math.cos(ep.angle), uy = Math.sin(ep.angle);
+    if(edge.tm === 'a') { lx2 -= ux*4; ly2 -= uy*4; }
+    if(edge.fm === 'a') { lx1 += ux*4; ly1 += uy*4; }
+    if(edge.tm === 'c') { lx2 -= ux*6; ly2 -= uy*6; }
+    if(edge.fm === 'c') { lx1 += ux*6; ly1 += uy*6; }
+
+    line.setAttribute('x1', lx1); line.setAttribute('y1', ly1);
+    line.setAttribute('x2', lx2); line.setAttribute('y2', ly2);
+    line.setAttribute('stroke', color);
+    line.setAttribute('stroke-width', width);
+    line.setAttribute('stroke-linecap', 'round');
+    const dash = getEdgeDash(edge);
+    if(dash !== 'none') line.setAttribute('stroke-dasharray', dash);
+
+    if(edge.state === 'h') line.setAttribute('filter', 'url(#glow)');
+
+    g.appendChild(line);
+
+    // Edge weight label for NOTEARS
+    if(edge.state === 'w' && edge.weight && Math.abs(edge.weight) > 0.1) {
+        const mx = (ep.x1 + ep.x2)/2, my = (ep.y1 + ep.y2)/2;
+        const text = createSVG('text');
+        const perpx = -uy * 14, perpy = ux * 14;
+        text.setAttribute('x', mx + perpx);
+        text.setAttribute('y', my + perpy);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('font-size', '11');
+        text.setAttribute('font-weight', '600');
+        text.setAttribute('fill', color);
+        text.setAttribute('font-family', 'SF Mono, monospace');
+        text.textContent = Math.abs(edge.weight).toFixed(2);
+        g.appendChild(text);
+    }
+
+    // Marks
+    if(edge.tm === 'a') drawArrow(g, ep.x2, ep.y2, ep.angle, color);
+    if(edge.fm === 'a') drawArrow(g, ep.x1, ep.y1, ep.angle + Math.PI, color);
+    if(edge.tm === 'c') drawCircleMark(g, ep.x2, ep.y2, ep.angle, color);
+    if(edge.fm === 'c') drawCircleMark(g, ep.x1, ep.y1, ep.angle + Math.PI, color);
+
+    svg.appendChild(g);
+}
+
+function drawTrueEdges(svg) {
+    TRUE_EDGES.forEach(te => {
+        const n1 = getNode(te.from), n2 = getNode(te.to);
+        const ep = calcEndpoints(n1, n2);
+        const g = createSVG('g');
+        g.setAttribute('opacity', '0.3');
+        const line = createSVG('line');
+        const ux = Math.cos(ep.angle), uy = Math.sin(ep.angle);
+        line.setAttribute('x1', ep.x1); line.setAttribute('y1', ep.y1);
+        line.setAttribute('x2', ep.x2 - ux*4); line.setAttribute('y2', ep.y2 - uy*4);
+        line.setAttribute('stroke', '#10b981');
+        line.setAttribute('stroke-width', 6);
+        line.setAttribute('stroke-linecap', 'round');
+        line.setAttribute('stroke-dasharray', '8,6');
+        g.appendChild(line);
+        drawArrow(g, ep.x2, ep.y2, ep.angle, 'rgba(16,185,129,0.4)');
+        svg.appendChild(g);
+    });
+}
+
+function drawNode(svg, node, testNodes, condNodes) {
+    const g = createSVG('g');
+    const isTest = testNodes.includes(node.id);
+    const isCond = condNodes.includes(node.id);
+
+    // Shadow
+    const shadow = createSVG('circle');
+    shadow.setAttribute('cx', node.x + 2);
+    shadow.setAttribute('cy', node.y + 3);
+    shadow.setAttribute('r', NODE_R);
+    shadow.setAttribute('fill', 'rgba(0,0,0,0.08)');
+    g.appendChild(shadow);
+
+    // Main circle
+    const circle = createSVG('circle');
+    circle.setAttribute('cx', node.x);
+    circle.setAttribute('cy', node.y);
+    circle.setAttribute('r', NODE_R);
+    circle.classList.add('node-circle');
+    let fill = COLORS.nodeDefault;
+    if(isTest) fill = COLORS.nodeTest;
+    if(isCond) fill = COLORS.nodeCond;
+    circle.setAttribute('fill', fill);
+    circle.setAttribute('stroke', 'white');
+    circle.setAttribute('stroke-width', 3);
+    if(isTest || isCond) circle.setAttribute('filter', 'url(#glow)');
+    g.appendChild(circle);
+
+    // Label
+    const text = createSVG('text');
+    text.setAttribute('x', node.x);
+    text.setAttribute('y', node.y);
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('dy', '0.35em');
+    text.classList.add('node-label');
+    text.textContent = node.label;
+    g.appendChild(text);
+
+    svg.appendChild(g);
+}
+
+function renderGraph(step) {
+    const svg = document.getElementById('graph-svg');
+    // Keep defs
+    const defs = svg.querySelector('defs');
+    svg.innerHTML = '';
+    svg.appendChild(defs);
+
+    // True graph overlay
+    if(showTrue) drawTrueEdges(svg);
+
+    // Edges
+    (step.edges || []).forEach(e => drawEdge(svg, e));
+
+    // Nodes
+    NODES.forEach(n => drawNode(svg, n, step.testNodes||[], step.condNodes||[]));
+}
+
+// ============================================================
+//  WEIGHT MATRIX & METRICS (NOTEARS)
+// ============================================================
+function renderWeightMatrix(weights) {
+    if(!weights) return;
+    const container = document.getElementById('weight-matrix-container');
+    let html = `<h3>${t('weight_matrix_title')}</h3><table class="wm-table"><tr><th></th>`;
+    NODES.forEach(n => html += `<th>${n.label}</th>`);
+    html += '</tr>';
+    for(let i=0;i<5;i++) {
+        html += `<tr><th>${NODES[i].label}</th>`;
+        for(let j=0;j<5;j++) {
+            const w = weights[i][j];
+            const absW = Math.abs(w);
+            const alpha = Math.min(absW * 1.2, 1);
+            const bg = absW > 0.01 ? `rgba(99,102,241,${alpha.toFixed(2)})` : 'transparent';
+            const color = alpha > 0.5 ? 'white' : '#1e293b';
+            html += `<td style="background:${bg};color:${color}">${w.toFixed(2)}</td>`;
+        }
+        html += '</tr>';
+    }
+    html += '</table>';
+    container.innerHTML = html;
+}
+
+function renderMetrics(loss, h) {
+    const container = document.getElementById('metrics-container');
+    container.innerHTML = `
+        <div class="metric">
+            <div class="metric-label">${t('metric_loss')}</div>
+            <div class="metric-value">${loss !== undefined ? loss.toFixed(2) : '—'}</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">${t('metric_h')}</div>
+            <div class="metric-value">${h !== undefined ? h.toFixed(3) : '—'}</div>
+        </div>
+    `;
+}
+
+// ============================================================
+//  INFO PANEL
+// ============================================================
+const PHASE_LABELS = {
+    skeleton: { zh: '骨架发现', en: 'Skeleton', cls: 'phase-skeleton' },
+    orient:   { zh: '边定向',   en: 'Orientation', cls: 'phase-orient' },
+    rule:     { zh: '定向规则', en: 'Orient. Rules', cls: 'phase-rule' },
+    init:     { zh: '初始化',   en: 'Initialization', cls: 'phase-init' },
+    opt:      { zh: '优化迭代', en: 'Optimization', cls: 'phase-opt' },
+    thresh:   { zh: '阈值截断', en: 'Thresholding', cls: 'phase-thresh' },
+    dsep:     { zh: 'Possible D-Sep', en: 'Possible D-Sep', cls: 'phase-dsep' },
+    final:    { zh: '最终结果', en: 'Final Result', cls: 'phase-final' },
+};
+
+function renderInfo(step, idx, total) {
+    document.getElementById('step-counter').textContent = `${t('step_prefix')} ${idx + 1} / ${total}`;
+    const phaseContainer = document.getElementById('phase-badge-container');
+    if(step.phase && PHASE_LABELS[step.phase]) {
+        const pl = PHASE_LABELS[step.phase];
+        phaseContainer.innerHTML = `<span class="phase-badge ${pl.cls}">${pl[lang]}</span>`;
+    } else {
+        phaseContainer.innerHTML = '';
+    }
+
+    // Get bilingual step content
+    const enStep = STEP_EN[currentAlgo] && STEP_EN[currentAlgo][idx];
+    if(lang === 'en' && enStep) {
+        document.getElementById('step-title').textContent = enStep.title;
+        document.getElementById('step-desc').innerHTML = enStep.desc;
+        const formulaBox = document.getElementById('formula-box');
+        if(enStep.formula) {
+            formulaBox.style.display = 'block';
+            formulaBox.innerHTML = enStep.formula;
+        } else if(step.formula) {
+            formulaBox.style.display = 'block';
+            formulaBox.innerHTML = step.formula;
+        } else {
+            formulaBox.style.display = 'none';
+        }
+    } else {
+        document.getElementById('step-title').textContent = step.title;
+        document.getElementById('step-desc').innerHTML = step.desc;
+        const formulaBox = document.getElementById('formula-box');
+        if(step.formula) {
+            formulaBox.style.display = 'block';
+            formulaBox.innerHTML = step.formula;
+        } else {
+            formulaBox.style.display = 'none';
+        }
+    }
+
+    // NOTEARS extras
+    const nExtra = document.getElementById('notears-extra');
+    if(currentAlgo === 'notears' && step.weights) {
+        nExtra.style.display = 'block';
+        renderWeightMatrix(step.weights);
+        renderMetrics(step.loss, step.h);
+    } else {
+        nExtra.style.display = 'none';
+    }
+
+    // Algorithm description
+    document.getElementById('algo-desc').innerHTML = ALGO_DESC[currentAlgo][lang];
+}
+
+// ============================================================
+//  LEGEND
+// ============================================================
+function renderLegend() {
+    const legend = document.getElementById('legend');
+    let items = '';
+    if(currentAlgo === 'pc' || currentAlgo === 'fci') {
+        items += `<div class="legend-item"><div class="legend-line" style="background:#94a3b8"></div>${t('legend_undirected')}</div>`;
+        items += `<div class="legend-item"><div class="legend-line" style="background:#6366f1"></div>${t('legend_directed')}</div>`;
+        if(currentAlgo === 'fci') {
+            items += `<div class="legend-item"><div class="legend-line" style="background:#8b5cf6"></div>${t('legend_circle')}</div>`;
+        }
+        items += `<div class="legend-item"><div class="legend-line" style="background:#ef4444;border-style:dashed"></div>${t('legend_removing')}</div>`;
+        items += `<div class="legend-item"><div class="legend-line" style="background:#10b981"></div>${t('legend_new')}</div>`;
+    } else {
+        items += `<div class="legend-item"><div class="legend-line" style="background:#6366f1"></div>${t('legend_weighted')}</div>`;
+        items += `<div class="legend-item"><div class="legend-line" style="background:rgba(99,102,241,0.3)"></div>${t('legend_weak')}</div>`;
+    }
+    items += `<div class="legend-item"><div class="legend-circle" style="background:#f59e0b"></div>${t('legend_test_node')}</div>`;
+    items += `<div class="legend-item"><div class="legend-circle" style="background:#a855f7"></div>${t('legend_cond_set')}</div>`;
+    legend.innerHTML = items;
+}
+
+// ============================================================
+//  CONTROLS
+// ============================================================
+function getCurrentSteps() { return ALGOS[currentAlgo]; }
+function getCurrentStep() { return getCurrentSteps()[currentStepIdx[currentAlgo]]; }
+
+function updateDisplay() {
+    const steps = getCurrentSteps();
+    const idx = currentStepIdx[currentAlgo];
+    const step = steps[idx];
+
+    renderGraph(step);
+    renderInfo(step, idx, steps.length);
+
+    // Timeline
+    const timeline = document.getElementById('timeline');
+    timeline.max = steps.length - 1;
+    timeline.value = idx;
+
+    // Step indicator
+    document.getElementById('step-indicator').textContent = `${idx+1}/${steps.length}`;
+}
+
+function goToStep(idx) {
+    const steps = getCurrentSteps();
+    currentStepIdx[currentAlgo] = Math.max(0, Math.min(idx, steps.length - 1));
+    updateDisplay();
+}
+
+function goNext() {
+    const steps = getCurrentSteps();
+    const idx = currentStepIdx[currentAlgo];
+    if(idx < steps.length - 1) goToStep(idx + 1);
+    else if(playing) stopPlay();
+}
+
+function goPrev() {
+    const idx = currentStepIdx[currentAlgo];
+    if(idx > 0) goToStep(idx - 1);
+}
+
+function goFirst() { goToStep(0); }
+function goLast() { goToStep(getCurrentSteps().length - 1); }
+
+function togglePlay() {
+    if(playing) stopPlay();
+    else startPlay();
+}
+
+function startPlay() {
+    playing = true;
+    document.getElementById('play-btn').textContent = '⏸';
+    const speeds = [3000, 2000, 1500, 1000, 600];
+    const interval = speeds[speed - 1] || 1500;
+    playInterval = setInterval(() => {
+        const steps = getCurrentSteps();
+        const idx = currentStepIdx[currentAlgo];
+        if(idx < steps.length - 1) goNext();
+        else stopPlay();
+    }, interval);
+}
+
+function stopPlay() {
+    playing = false;
+    document.getElementById('play-btn').textContent = '▶';
+    if(playInterval) { clearInterval(playInterval); playInterval = null; }
+}
+
+function updateSpeed() {
+    speed = parseInt(document.getElementById('speed').value);
+    if(playing) { stopPlay(); startPlay(); }
+}
+
+function switchAlgo(algo) {
+    stopPlay();
+    currentAlgo = algo;
+    document.querySelectorAll('.tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.algo === algo);
+    });
+    renderLegend();
+    updateDisplay();
+}
+
+function setLang(newLang) {
+    lang = newLang;
+    document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.lang === newLang);
+    });
+    // Update static UI text
+    document.getElementById('main-title').textContent = t('main_title');
+    document.getElementById('main-subtitle').textContent = t('main_subtitle');
+    document.querySelectorAll('.tab-label').forEach(el => {
+        const key = el.dataset.key;
+        if(key) el.textContent = t(key);
+    });
+    document.getElementById('label-speed').textContent = t('label_speed');
+    document.getElementById('label-true-graph').textContent = t('label_true_graph');
+    document.getElementById('btn-first').title = t('btn_first');
+    document.getElementById('btn-prev').title = t('btn_prev');
+    document.getElementById('btn-next').title = t('btn_next');
+    document.getElementById('btn-last').title = t('btn_last');
+    document.getElementById('play-btn').title = t('btn_play');
+    document.documentElement.lang = newLang === 'zh' ? 'zh-CN' : 'en';
+    renderLegend();
+    updateDisplay();
+}
+
+function toggleTrueGraph() {
+    showTrue = document.getElementById('show-true').checked;
+    updateDisplay();
+}
+
+// ============================================================
+//  KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', (e) => {
+    if(e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); goNext(); }
+    if(e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
+    if(e.key === 'Home') goFirst();
+    if(e.key === 'End') goLast();
+    if(e.key === 'p' || e.key === 'P') togglePlay();
+});
+
+// ============================================================
+//  INIT
+// ============================================================
+renderLegend();
+updateDisplay();
+</script>
+</body>
+</html>
