@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Do-Operator 与 Do-Calculus | Do-Operator & Do-Calculus</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-light: #818cf8;
+            --primary-dark: #4f46e5;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --purple: #8b5cf6;
+            --teal: #14b8a6;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        #app {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        /* ===== LANG TOGGLE ===== */
+        .lang-toggle {
+            position: fixed;
+            top: 16px;
+            right: 24px;
+            z-index: 100;
+            display: flex;
+            background: var(--card);
+            border-radius: 10px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.10);
+            overflow: hidden;
+            border: 2px solid var(--border);
+        }
+        .lang-btn {
+            padding: 7px 18px;
+            border: none;
+            background: transparent;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .lang-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+        .lang-btn:hover:not(.active) {
+            background: #f1f5f9;
+            color: var(--primary);
+        }
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            margin-bottom: 12px;
+            transition: color 0.2s;
+        }
+        .back-link:hover { color: var(--primary); }
+        /* ===== HEADER ===== */
+        header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        header h1 {
+            font-size: 32px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--primary), #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+        header .subtitle {
+            font-size: 15px;
+            color: var(--text-secondary);
+            max-width: 700px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+        /* ===== SECTIONS ===== */
+        .section {
+            background: var(--card);
+            border-radius: 20px;
+            padding: 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+        }
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .section-number {
+            width: 36px; height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--purple));
+            color: white;
+            font-size: 16px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .section-title {
+            font-size: 22px;
+            font-weight: 700;
+        }
+        .section p, .section li {
+            font-size: 15px;
+            line-height: 1.8;
+            color: var(--text-secondary);
+        }
+        .section p strong { color: var(--text); }
+        .section ul { padding-left: 20px; margin: 12px 0; }
+        .section li { margin-bottom: 6px; }
+        /* ===== DAG AREA ===== */
+        .dag-container {
+            display: flex;
+            gap: 24px;
+            margin: 24px 0;
+            flex-wrap: wrap;
+        }
+        .dag-panel {
+            flex: 1;
+            min-width: 300px;
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 20px;
+            border: 2px solid var(--border);
+            text-align: center;
+            transition: border-color 0.3s;
+        }
+        .dag-panel.active-panel {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+        }
+        .dag-panel h3 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .dag-panel .dag-subtitle {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+        .dag-panel svg {
+            width: 100%;
+            max-width: 360px;
+            height: 280px;
+            display: block;
+            margin: 0 auto;
+        }
+        /* ===== FORMULA BOX ===== */
+        .formula-box {
+            padding: 16px 20px;
+            background: #f8fafc;
+            border-radius: 12px;
+            border-left: 4px solid var(--primary);
+            font-family: 'Georgia', serif;
+            font-size: 17px;
+            text-align: center;
+            letter-spacing: 0.3px;
+            margin: 16px 0;
+            line-height: 1.8;
+        }
+        .formula-box.danger {
+            border-left-color: var(--danger);
+            background: #fef2f2;
+        }
+        .formula-box.success {
+            border-left-color: var(--success);
+            background: #f0fdf4;
+        }
+        .formula-box.warning {
+            border-left-color: var(--warning);
+            background: #fffbeb;
+        }
+        /* ===== EXAMPLE BOX ===== */
+        .example-box {
+            background: linear-gradient(135deg, #eef2ff, #faf5ff);
+            border-radius: 16px;
+            padding: 24px;
+            margin: 20px 0;
+            border: 1px solid #e0e7ff;
+        }
+        .example-box h4 {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .example-box p, .example-box li {
+            font-size: 14px;
+            line-height: 1.8;
+        }
+        /* ===== INTERACTIVE TOGGLE ===== */
+        .toggle-group {
+            display: flex;
+            justify-content: center;
+            gap: 0;
+            margin: 20px 0 12px;
+        }
+        .toggle-btn {
+            padding: 10px 28px;
+            border: 2px solid var(--border);
+            background: var(--card);
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .toggle-btn:first-child { border-radius: 10px 0 0 10px; }
+        .toggle-btn:last-child { border-radius: 0 10px 10px 0; }
+        .toggle-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .toggle-btn:hover:not(.active) {
+            border-color: var(--primary-light);
+            color: var(--primary);
+        }
+        /* ===== TABLE ===== */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            margin: 16px 0;
+        }
+        .data-table th {
+            padding: 10px 14px;
+            background: #f1f5f9;
+            font-weight: 700;
+            text-align: center;
+            border-bottom: 2px solid var(--border);
+            font-size: 13px;
+        }
+        .data-table td {
+            padding: 10px 14px;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+        }
+        .data-table tr:hover { background: #f8fafc; }
+        .highlight-cell { color: var(--danger); font-weight: 700; }
+        .success-cell { color: var(--success); font-weight: 700; }
+        /* ===== RULE CARD ===== */
+        .rule-cards {
+            display: flex;
+            gap: 16px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        .rule-card {
+            flex: 1;
+            min-width: 280px;
+            background: #f8fafc;
+            border-radius: 14px;
+            padding: 20px;
+            border: 2px solid var(--border);
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .rule-card:hover {
+            border-color: var(--primary-light);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+        }
+        .rule-card.selected {
+            border-color: var(--primary);
+            background: #eef2ff;
+        }
+        .rule-card h4 {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin-bottom: 8px;
+        }
+        .rule-card p {
+            font-size: 13px;
+            line-height: 1.7;
+        }
+        .rule-card .rule-formula {
+            margin-top: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            font-family: 'Georgia', serif;
+            font-size: 14px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+        /* ===== COMPARISON ===== */
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .comparison-item {
+            padding: 20px;
+            border-radius: 14px;
+            border: 2px solid;
+        }
+        .comparison-item.seeing {
+            border-color: var(--warning);
+            background: #fffbeb;
+        }
+        .comparison-item.doing {
+            border-color: var(--success);
+            background: #f0fdf4;
+        }
+        .comparison-item h4 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .comparison-item.seeing h4 { color: #92400e; }
+        .comparison-item.doing h4 { color: #065f46; }
+        .comparison-item p { font-size: 14px; line-height: 1.7; }
+        /* ===== ANIMATION ===== */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes cutLine {
+            0% { stroke-dashoffset: 0; opacity: 1; }
+            50% { stroke-dashoffset: 0; opacity: 0.5; }
+            100% { stroke-dashoffset: 200; opacity: 0; }
+        }
+        @keyframes scissorCut {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.3); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.3; }
+        }
+        .section { animation: fadeIn 0.5s ease; }
+        .cut-edge {
+            stroke-dasharray: 8,6;
+            animation: cutLine 1.5s ease forwards;
+        }
+        .cut-marker {
+            animation: scissorCut 1s ease infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        .pulse { animation: pulse 1.5s ease infinite; }
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .dag-container { flex-direction: column; }
+            .comparison-grid { grid-template-columns: 1fr; }
+            .rule-cards { flex-direction: column; }
+            header h1 { font-size: 24px; }
+            .section { padding: 20px; }
+        }
+        /* Rule detail area */
+        .rule-detail {
+            margin-top: 20px;
+            padding: 24px;
+            background: #f8fafc;
+            border-radius: 14px;
+            border: 2px solid var(--primary-light);
+            display: none;
+        }
+        .rule-detail.show { display: block; animation: fadeIn 0.3s ease; }
+        .rule-detail h4 { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+        .rule-detail svg {
+            width: 100%;
+            max-width: 400px;
+            height: 200px;
+            display: block;
+            margin: 12px auto;
+        }
+        /* Scissors icon */
+        .scissors {
+            font-size: 24px;
+            display: inline-block;
+        }
+        /* Key insight box */
+        .insight-box {
+            display: flex;
+            gap: 14px;
+            padding: 16px 20px;
+            background: linear-gradient(135deg, #fef3c7, #fefce8);
+            border-radius: 12px;
+            border-left: 4px solid var(--warning);
+            margin: 16px 0;
+            align-items: flex-start;
+        }
+        .insight-box .insight-icon {
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+        .insight-box p {
+            font-size: 14px;
+            line-height: 1.7;
+        }
+        /* Simpson's paradox interactive */
+        .simpson-controls {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin: 16px 0;
+        }
+        .simpson-btn {
+            padding: 8px 20px;
+            border-radius: 8px;
+            border: 2px solid var(--border);
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .simpson-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .simpson-btn:hover:not(.active) {
+            border-color: var(--primary-light);
+        }
+        .result-banner {
+            padding: 14px 20px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 15px;
+            font-weight: 700;
+            margin: 12px 0;
+        }
+        .result-banner.paradox { background: #fef2f2; color: #991b1b; border: 2px solid #fca5a5; }
+        .result-banner.causal { background: #f0fdf4; color: #166534; border: 2px solid #86efac; }
+    </style>
+</head>
+<body>
+<div class="lang-toggle">
+    <button class="lang-btn active" data-lang="zh" onclick="setLang('zh')">中文</button>
+    <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+</div>
+
+<div id="app">
+    <a href="index.html" class="back-link">← <span data-i18n="back">返回主页</span></a>
+
+    <header>
+        <h1 data-i18n="title">Do-Operator 与 Do-Calculus</h1>
+        <p class="subtitle" data-i18n="subtitle">理解因果推断的核心工具：从"观察"到"干预"，从关联到因果</p>
+    </header>
+
+    <!-- ===== SECTION 1: What is Do-Operator ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">1</div>
+            <h2 class="section-title" data-i18n="s1_title">什么是 Do-Operator？</h2>
+        </div>
+        <p data-i18n="s1_p1">在因果推断中，<strong>do-operator</strong>（干预算子）是由 Judea Pearl 提出的数学工具，用于区分<strong>观察</strong>（observation）和<strong>干预</strong>（intervention）。它是连接统计学与因果推断之间的桥梁。</p>
+
+        <div class="comparison-grid">
+            <div class="comparison-item seeing">
+                <h4 data-i18n="s1_seeing_title">P(Y | X) — 观察 (Seeing)</h4>
+                <p data-i18n="s1_seeing_desc">"我<strong>观察</strong>到 X 发生了，Y 的概率是多少？"<br><br>这是一个<strong>条件概率</strong>，只描述了变量间的统计关联。关联可能来自因果关系，也可能来自混杂因素。</p>
+            </div>
+            <div class="comparison-item doing">
+                <h4 data-i18n="s1_doing_title">P(Y | do(X)) — 干预 (Doing)</h4>
+                <p data-i18n="s1_doing_desc">"我<strong>主动将 X 设定</strong>为某个值，Y 的概率是多少？"<br><br>这是一个<strong>因果概率</strong>，描述了 X 对 Y 的真正因果效应。它排除了所有混杂因素的影响。</p>
+            </div>
+        </div>
+
+        <div class="insight-box">
+            <div class="insight-icon">💡</div>
+            <p data-i18n="s1_insight"><strong>核心区别：</strong>观察 P(Y|X) 不改变世界的运行方式，而干预 P(Y|do(X)) 意味着我们<strong>切断了 X 与其所有父节点的因果联系</strong>，强制 X 取某个特定值。这就是所谓的"图手术"（Graph Surgery）。</p>
+        </div>
+    </div>
+
+    <!-- ===== SECTION 2: Graph Surgery Visualization ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">2</div>
+            <h2 class="section-title" data-i18n="s2_title">图手术：do(X) 切断了什么？</h2>
+        </div>
+        <p data-i18n="s2_desc">当我们执行 do(X=x) 时，在因果图（DAG）上的操作是：<strong>删除所有指向 X 的箭头</strong>，同时保留 X 出发的所有箭头。这就是"图手术"（Graph Surgery）的精髓。</p>
+
+        <div class="toggle-group">
+            <button class="toggle-btn active" onclick="setMode('observe')" id="btn-observe" data-i18n="btn_observe">观察模式 P(Y|X)</button>
+            <button class="toggle-btn" onclick="setMode('intervene')" id="btn-intervene" data-i18n="btn_intervene">干预模式 P(Y|do(X))</button>
+        </div>
+
+        <div class="dag-container">
+            <div class="dag-panel" id="dag-panel-observe">
+                <h3 id="dag-observe-title" data-i18n="dag_observe_title">观察世界</h3>
+                <p class="dag-subtitle" id="dag-observe-subtitle" data-i18n="dag_observe_sub">自然状态下的因果图</p>
+                <svg id="svg-observe" viewBox="0 0 360 280"></svg>
+            </div>
+            <div class="dag-panel" id="dag-panel-intervene">
+                <h3 id="dag-intervene-title" data-i18n="dag_intervene_title">干预世界</h3>
+                <p class="dag-subtitle" id="dag-intervene-subtitle" data-i18n="dag_intervene_sub">执行 do(X=x) 后的因果图</p>
+                <svg id="svg-intervene" viewBox="0 0 360 280"></svg>
+            </div>
+        </div>
+
+        <div class="formula-box" id="formula-mode">
+            P(Y | X = x) = <span style="color:var(--text-secondary)">包含混杂因素 Z 的影响</span>
+        </div>
+    </div>
+
+    <!-- ===== SECTION 3: Simpson's Paradox Example ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">3</div>
+            <h2 class="section-title" data-i18n="s3_title">生动例子：辛普森悖论</h2>
+        </div>
+        <div class="example-box">
+            <h4 data-i18n="s3_example_title">🏥 药物治疗效果的因果分析</h4>
+            <p data-i18n="s3_example_desc">想象一个关于新药的临床研究。<strong>Z</strong>（疾病严重程度）影响了<strong>X</strong>（是否服药）和 <strong>Y</strong>（是否康复）。重症患者更倾向于服药，但重症本身也降低了康复率。</p>
+        </div>
+
+        <p data-i18n="s3_scenario"><strong>因果结构：</strong>Z（疾病严重程度）→ X（服药），Z → Y（康复），X → Y（治疗效果）</p>
+
+        <div class="simpson-controls">
+            <button class="simpson-btn active" onclick="showSimpson('overall')" id="simpson-overall" data-i18n="simpson_overall">总体数据</button>
+            <button class="simpson-btn" onclick="showSimpson('stratified')" id="simpson-stratified" data-i18n="simpson_stratified">分层数据</button>
+            <button class="simpson-btn" onclick="showSimpson('causal')" id="simpson-causal" data-i18n="simpson_causal">因果效应 do(X)</button>
+        </div>
+
+        <div id="simpson-table-container">
+            <!-- Will be filled by JS -->
+        </div>
+
+        <div id="simpson-result" class="result-banner paradox" data-i18n="simpson_result_overall">
+            ⚠ 总体数据显示：服药组康复率 (50%) < 未服药组 (56%)。看起来药物有害！但这是辛普森悖论。
+        </div>
+
+        <div class="insight-box">
+            <div class="insight-icon">🔬</div>
+            <p data-i18n="s3_insight"><strong>辛普森悖论的本质：</strong>Z（疾病严重程度）是一个<strong>混杂变量</strong>（confounder），它同时影响了 X（服药）和 Y（康复）。在总体数据中，混杂效应掩盖了真正的因果效应。通过 do(X)——即随机对照实验或后门调整——我们可以消除混杂，揭示药物的<strong>真正因果效应</strong>。</p>
+        </div>
+    </div>
+
+    <!-- ===== SECTION 4: Three Rules of Do-Calculus ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">4</div>
+            <h2 class="section-title" data-i18n="s4_title">Do-Calculus 的三条规则</h2>
+        </div>
+        <p data-i18n="s4_desc">Do-Calculus 提供了三条基本规则，使我们能够在某些条件下将<strong>含有 do-operator 的因果表达式</strong>转化为<strong>普通的统计表达式</strong>——从而可以用观测数据来估计因果效应。这三条规则是<strong>完备的</strong>：如果因果效应可以从观测数据中识别，那么一定可以通过这三条规则推导出来。</p>
+
+        <div class="rule-cards">
+            <div class="rule-card selected" onclick="showRule(1)" id="rule-card-1">
+                <h4 data-i18n="rule1_title">规则 1：观测值的插入/删除</h4>
+                <p data-i18n="rule1_short">当 W 不影响 Y（在特定条件下），可以自由添加或删除对 W 的观测。</p>
+                <div class="rule-formula">P(Y | do(X), Z, W) = P(Y | do(X), Z)</div>
+            </div>
+            <div class="rule-card" onclick="showRule(2)" id="rule-card-2">
+                <h4 data-i18n="rule2_title">规则 2：干预与观测的交换</h4>
+                <p data-i18n="rule2_short">当 Z 对 Y 的效应可被观测到（无后门路径），干预可简化为观测。</p>
+                <div class="rule-formula">P(Y | do(X), do(Z), W) = P(Y | do(X), Z, W)</div>
+            </div>
+            <div class="rule-card" onclick="showRule(3)" id="rule-card-3">
+                <h4 data-i18n="rule3_title">规则 3：干预的插入/删除</h4>
+                <p data-i18n="rule3_short">当没有因果路径从 Z 到 Y，可以删除对 Z 的干预。</p>
+                <div class="rule-formula">P(Y | do(X), do(Z), W) = P(Y | do(X), W)</div>
+            </div>
+        </div>
+
+        <div class="rule-detail show" id="rule-detail">
+            <!-- Filled by JS -->
+        </div>
+    </div>
+
+    <!-- ===== SECTION 5: Backdoor & Frontdoor ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">5</div>
+            <h2 class="section-title" data-i18n="s5_title">后门准则与前门准则</h2>
+        </div>
+        <p data-i18n="s5_desc">Do-Calculus 的三条规则虽然完备，但直接应用它们推导因果效应公式可能很复杂。Pearl 总结了两个常用的<strong>快捷方法</strong>，它们是三条规则的特殊应用。</p>
+
+        <div class="dag-container">
+            <div class="dag-panel">
+                <h3 data-i18n="backdoor_title">后门准则 (Backdoor Criterion)</h3>
+                <p class="dag-subtitle" data-i18n="backdoor_sub">控制混杂变量 Z，阻断后门路径</p>
+                <svg id="svg-backdoor" viewBox="0 0 360 240"></svg>
+                <div class="formula-box" style="margin-top:12px;font-size:14px;">
+                    P(Y|do(X)) = Σ<sub>z</sub> P(Y|X,Z=z) P(Z=z)
+                </div>
+            </div>
+            <div class="dag-panel">
+                <h3 data-i18n="frontdoor_title">前门准则 (Frontdoor Criterion)</h3>
+                <p class="dag-subtitle" data-i18n="frontdoor_sub">通过中介变量 M 估计因果效应</p>
+                <svg id="svg-frontdoor" viewBox="0 0 360 240"></svg>
+                <div class="formula-box" style="margin-top:12px;font-size:14px;">
+                    P(Y|do(X)) = Σ<sub>m</sub> P(M=m|X) Σ<sub>x'</sub> P(Y|X=x',M=m) P(X=x')
+                </div>
+            </div>
+        </div>
+
+        <div class="example-box">
+            <h4 data-i18n="s5_example_title">🚬 经典例子：吸烟与肺癌</h4>
+            <p data-i18n="s5_example_desc"><strong>后门准则</strong>：如果我们能观测到混杂变量 Z（如基因），则可以通过在 Z 上分层（条件化）来估计吸烟 X 对肺癌 Y 的因果效应。<br><br><strong>前门准则</strong>：如果无法观测混杂变量 Z，但可以观测中介变量 M（如焦油沉积），则可以通过前门公式来估计因果效应。这正是 Pearl 用来解决吸烟与肺癌辩论的方法。</p>
+        </div>
+    </div>
+
+    <!-- ===== SECTION 6: Summary ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">✦</div>
+            <h2 class="section-title" data-i18n="s6_title">总结</h2>
+        </div>
+        <p data-i18n="s6_desc">Do-operator 和 Do-Calculus 是因果推断理论的基石。它们将"原因"的直觉概念严格数学化，让我们能够：</p>
+        <ul>
+            <li data-i18n="s6_li1"><strong>区分观察与干预</strong>：P(Y|X) ≠ P(Y|do(X))，关联不等于因果</li>
+            <li data-i18n="s6_li2"><strong>通过图手术理解干预</strong>：do(X) = 切断指向 X 的所有箭头</li>
+            <li data-i18n="s6_li3"><strong>用观测数据估计因果效应</strong>：通过 Do-Calculus 三规则或后门/前门准则</li>
+            <li data-i18n="s6_li4"><strong>识别和消除混杂偏差</strong>：揭示辛普森悖论等统计陷阱的本质</li>
+        </ul>
+    </div>
+</div>
+
+<script>
+// ============================================================
+//  LANGUAGE SYSTEM
+// ============================================================
+let lang = 'zh';
+
+const I18N = {
+    back: { zh: '← 返回主页', en: '← Back to Home' },
+    title: { zh: 'Do-Operator 与 Do-Calculus', en: 'Do-Operator & Do-Calculus' },
+    subtitle: { zh: '理解因果推断的核心工具：从"观察"到"干预"，从关联到因果', en: 'Core tools of causal inference: from observation to intervention, from association to causation' },
+    s1_title: { zh: '什么是 Do-Operator？', en: 'What is the Do-Operator?' },
+    s1_p1: {
+        zh: '在因果推断中，<strong>do-operator</strong>（干预算子）是由 Judea Pearl 提出的数学工具，用于区分<strong>观察</strong>（observation）和<strong>干预</strong>（intervention）。它是连接统计学与因果推断之间的桥梁。',
+        en: 'In causal inference, the <strong>do-operator</strong> is a mathematical tool proposed by Judea Pearl to distinguish between <strong>observation</strong> and <strong>intervention</strong>. It serves as the bridge between statistics and causal inference.'
+    },
+    s1_seeing_title: { zh: 'P(Y | X) — 观察 (Seeing)', en: 'P(Y | X) — Seeing (Observation)' },
+    s1_seeing_desc: {
+        zh: '"我<strong>观察</strong>到 X 发生了，Y 的概率是多少？"<br><br>这是一个<strong>条件概率</strong>，只描述了变量间的统计关联。关联可能来自因果关系，也可能来自混杂因素。',
+        en: '"I <strong>observed</strong> that X happened. What is the probability of Y?"<br><br>This is a <strong>conditional probability</strong> that only describes statistical associations. Association may come from causation or from confounders.'
+    },
+    s1_doing_title: { zh: 'P(Y | do(X)) — 干预 (Doing)', en: 'P(Y | do(X)) — Doing (Intervention)' },
+    s1_doing_desc: {
+        zh: '"我<strong>主动将 X 设定</strong>为某个值，Y 的概率是多少？"<br><br>这是一个<strong>因果概率</strong>，描述了 X 对 Y 的真正因果效应。它排除了所有混杂因素的影响。',
+        en: '"I <strong>actively set X</strong> to a certain value. What is the probability of Y?"<br><br>This is a <strong>causal probability</strong> that describes the true causal effect of X on Y, free from all confounding influences.'
+    },
+    s1_insight: {
+        zh: '<strong>核心区别：</strong>观察 P(Y|X) 不改变世界的运行方式，而干预 P(Y|do(X)) 意味着我们<strong>切断了 X 与其所有父节点的因果联系</strong>，强制 X 取某个特定值。这就是所谓的"图手术"（Graph Surgery）。',
+        en: '<strong>Key Distinction:</strong> Observing P(Y|X) does not change how the world works, while intervening P(Y|do(X)) means we <strong>sever all causal links between X and its parent nodes</strong>, forcing X to take a specific value. This is known as "Graph Surgery".'
+    },
+    s2_title: { zh: '图手术：do(X) 切断了什么？', en: 'Graph Surgery: What Does do(X) Cut?' },
+    s2_desc: {
+        zh: '当我们执行 do(X=x) 时，在因果图（DAG）上的操作是：<strong>删除所有指向 X 的箭头</strong>，同时保留 X 出发的所有箭头。这就是"图手术"（Graph Surgery）的精髓。',
+        en: 'When we perform do(X=x), the operation on the causal graph (DAG) is: <strong>remove all arrows pointing into X</strong>, while keeping all arrows going out of X. This is the essence of "Graph Surgery".'
+    },
+    btn_observe: { zh: '观察模式 P(Y|X)', en: 'Observe P(Y|X)' },
+    btn_intervene: { zh: '干预模式 P(Y|do(X))', en: 'Intervene P(Y|do(X))' },
+    dag_observe_title: { zh: '观察世界', en: 'Observational World' },
+    dag_observe_sub: { zh: '自然状态下的因果图', en: 'Natural causal graph' },
+    dag_intervene_title: { zh: '干预世界', en: 'Interventional World' },
+    dag_intervene_sub: { zh: '执行 do(X=x) 后的因果图', en: 'Causal graph after do(X=x)' },
+    s3_title: { zh: '生动例子：辛普森悖论', en: 'Vivid Example: Simpson\'s Paradox' },
+    s3_example_title: { zh: '🏥 药物治疗效果的因果分析', en: '🏥 Causal Analysis of Drug Treatment' },
+    s3_example_desc: {
+        zh: '想象一个关于新药的临床研究。<strong>Z</strong>（疾病严重程度）影响了<strong>X</strong>（是否服药）和 <strong>Y</strong>（是否康复）。重症患者更倾向于服药，但重症本身也降低了康复率。',
+        en: 'Imagine a clinical study of a new drug. <strong>Z</strong> (disease severity) affects both <strong>X</strong> (taking the drug) and <strong>Y</strong> (recovery). Severe patients are more likely to take the drug, but severity itself also reduces recovery rate.'
+    },
+    s3_scenario: {
+        zh: '<strong>因果结构：</strong>Z（疾病严重程度）→ X（服药），Z → Y（康复），X → Y（治疗效果）',
+        en: '<strong>Causal Structure:</strong> Z (severity) → X (drug), Z → Y (recovery), X → Y (treatment effect)'
+    },
+    simpson_overall: { zh: '总体数据', en: 'Overall Data' },
+    simpson_stratified: { zh: '分层数据', en: 'Stratified Data' },
+    simpson_causal: { zh: '因果效应 do(X)', en: 'Causal Effect do(X)' },
+    s3_insight: {
+        zh: '<strong>辛普森悖论的本质：</strong>Z（疾病严重程度）是一个<strong>混杂变量</strong>（confounder），它同时影响了 X（服药）和 Y（康复）。在总体数据中，混杂效应掩盖了真正的因果效应。通过 do(X)——即随机对照实验或后门调整——我们可以消除混杂，揭示药物的<strong>真正因果效应</strong>。',
+        en: '<strong>Essence of Simpson\'s Paradox:</strong> Z (severity) is a <strong>confounder</strong> that simultaneously affects X (drug) and Y (recovery). In overall data, confounding masks the true causal effect. Through do(X) — i.e., randomized controlled trial or backdoor adjustment — we can eliminate confounding and reveal the drug\'s <strong>true causal effect</strong>.'
+    },
+    s4_title: { zh: 'Do-Calculus 的三条规则', en: 'Three Rules of Do-Calculus' },
+    s4_desc: {
+        zh: 'Do-Calculus 提供了三条基本规则，使我们能够在某些条件下将<strong>含有 do-operator 的因果表达式</strong>转化为<strong>普通的统计表达式</strong>——从而可以用观测数据来估计因果效应。这三条规则是<strong>完备的</strong>：如果因果效应可以从观测数据中识别，那么一定可以通过这三条规则推导出来。',
+        en: 'Do-Calculus provides three fundamental rules that allow us to transform <strong>causal expressions containing do-operators</strong> into <strong>ordinary statistical expressions</strong> under certain conditions — enabling causal effect estimation from observational data. These three rules are <strong>complete</strong>: if a causal effect can be identified from observational data, it can be derived using these rules.'
+    },
+    rule1_title: { zh: '规则 1：观测值的插入/删除', en: 'Rule 1: Insertion/Deletion of Observations' },
+    rule1_short: {
+        zh: '当 W 不影响 Y（在特定条件下），可以自由添加或删除对 W 的观测。',
+        en: 'When W does not affect Y (under specific conditions), observations of W can be freely added or removed.'
+    },
+    rule2_title: { zh: '规则 2：干预与观测的交换', en: 'Rule 2: Action/Observation Exchange' },
+    rule2_short: {
+        zh: '当 Z 对 Y 的效应可被观测到（无后门路径），干预可简化为观测。',
+        en: 'When the effect of Z on Y can be observed (no backdoor path), intervention can be simplified to observation.'
+    },
+    rule3_title: { zh: '规则 3：干预的插入/删除', en: 'Rule 3: Insertion/Deletion of Actions' },
+    rule3_short: {
+        zh: '当没有因果路径从 Z 到 Y，可以删除对 Z 的干预。',
+        en: 'When there is no causal path from Z to Y, intervention on Z can be removed.'
+    },
+    s5_title: { zh: '后门准则与前门准则', en: 'Backdoor & Frontdoor Criteria' },
+    s5_desc: {
+        zh: 'Do-Calculus 的三条规则虽然完备，但直接应用它们推导因果效应公式可能很复杂。Pearl 总结了两个常用的<strong>快捷方法</strong>，它们是三条规则的特殊应用。',
+        en: 'While the three rules of Do-Calculus are complete, directly applying them to derive causal effect formulas can be complex. Pearl summarized two commonly used <strong>shortcuts</strong>, which are special applications of the three rules.'
+    },
+    backdoor_title: { zh: '后门准则 (Backdoor Criterion)', en: 'Backdoor Criterion' },
+    backdoor_sub: { zh: '控制混杂变量 Z，阻断后门路径', en: 'Control confounder Z, block backdoor path' },
+    frontdoor_title: { zh: '前门准则 (Frontdoor Criterion)', en: 'Frontdoor Criterion' },
+    frontdoor_sub: { zh: '通过中介变量 M 估计因果效应', en: 'Estimate via mediator M' },
+    s5_example_title: { zh: '🚬 经典例子：吸烟与肺癌', en: '🚬 Classic Example: Smoking & Lung Cancer' },
+    s5_example_desc: {
+        zh: '<strong>后门准则</strong>：如果我们能观测到混杂变量 Z（如基因），则可以通过在 Z 上分层（条件化）来估计吸烟 X 对肺癌 Y 的因果效应。<br><br><strong>前门准则</strong>：如果无法观测混杂变量 Z，但可以观测中介变量 M（如焦油沉积），则可以通过前门公式来估计因果效应。这正是 Pearl 用来解决吸烟与肺癌辩论的方法。',
+        en: '<strong>Backdoor Criterion</strong>: If we can observe the confounder Z (e.g., genetics), we can estimate the causal effect of smoking X on lung cancer Y by stratifying (conditioning) on Z.<br><br><strong>Frontdoor Criterion</strong>: If we cannot observe the confounder Z, but can observe the mediator M (e.g., tar deposits), we can estimate the causal effect through the frontdoor formula. This is exactly how Pearl resolved the smoking-lung cancer debate.'
+    },
+    s6_title: { zh: '总结', en: 'Summary' },
+    s6_desc: {
+        zh: 'Do-operator 和 Do-Calculus 是因果推断理论的基石。它们将"原因"的直觉概念严格数学化，让我们能够：',
+        en: 'The do-operator and Do-Calculus are cornerstones of causal inference theory. They rigorously mathematize the intuitive concept of "cause", enabling us to:'
+    },
+    s6_li1: {
+        zh: '<strong>区分观察与干预</strong>：P(Y|X) ≠ P(Y|do(X))，关联不等于因果',
+        en: '<strong>Distinguish observation from intervention</strong>: P(Y|X) ≠ P(Y|do(X)), association is not causation'
+    },
+    s6_li2: {
+        zh: '<strong>通过图手术理解干预</strong>：do(X) = 切断指向 X 的所有箭头',
+        en: '<strong>Understand intervention through graph surgery</strong>: do(X) = cutting all arrows into X'
+    },
+    s6_li3: {
+        zh: '<strong>用观测数据估计因果效应</strong>：通过 Do-Calculus 三规则或后门/前门准则',
+        en: '<strong>Estimate causal effects from observational data</strong>: via Do-Calculus rules or backdoor/frontdoor criteria'
+    },
+    s6_li4: {
+        zh: '<strong>识别和消除混杂偏差</strong>：揭示辛普森悖论等统计陷阱的本质',
+        en: '<strong>Identify and eliminate confounding bias</strong>: reveal the nature of statistical traps like Simpson\'s Paradox'
+    },
+};
+
+function setLang(newLang) {
+    lang = newLang;
+    document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.lang === newLang));
+    document.documentElement.lang = newLang === 'zh' ? 'zh-CN' : 'en';
+    // Update all i18n elements
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[key] && I18N[key][lang]) {
+            if (el.tagName === 'INPUT' || el.tagName === 'BUTTON') {
+                if (el.tagName === 'BUTTON') el.textContent = I18N[key][lang];
+            } else {
+                el.innerHTML = I18N[key][lang];
+            }
+        }
+    });
+    // Re-render dynamic content
+    setMode(currentMode);
+    showSimpson(currentSimpson);
+    showRule(currentRule);
+    drawBackdoorFrontdoor();
+}
+
+// ============================================================
+//  SVG HELPERS
+// ============================================================
+function createSVG(tag) {
+    return document.createElementNS('http://www.w3.org/2000/svg', tag);
+}
+
+function drawNode(svg, x, y, label, color, r) {
+    r = r || 28;
+    const g = createSVG('g');
+    // Shadow
+    const shadow = createSVG('circle');
+    shadow.setAttribute('cx', x + 2); shadow.setAttribute('cy', y + 3); shadow.setAttribute('r', r);
+    shadow.setAttribute('fill', 'rgba(0,0,0,0.08)');
+    g.appendChild(shadow);
+    // Circle
+    const circle = createSVG('circle');
+    circle.setAttribute('cx', x); circle.setAttribute('cy', y); circle.setAttribute('r', r);
+    circle.setAttribute('fill', color); circle.setAttribute('stroke', 'white'); circle.setAttribute('stroke-width', 3);
+    g.appendChild(circle);
+    // Label
+    const text = createSVG('text');
+    text.setAttribute('x', x); text.setAttribute('y', y);
+    text.setAttribute('text-anchor', 'middle'); text.setAttribute('dy', '0.35em');
+    text.setAttribute('fill', 'white'); text.setAttribute('font-weight', '700');
+    text.setAttribute('font-size', '15'); text.setAttribute('font-family', 'system-ui, sans-serif');
+    text.textContent = label;
+    g.appendChild(text);
+    svg.appendChild(g);
+}
+
+function drawArrowLine(svg, x1, y1, x2, y2, color, width, dashed, cls) {
+    const g = createSVG('g');
+    const dx = x2 - x1, dy = y2 - y1;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const ux = dx/dist, uy = dy/dist;
+    const r = 30;
+    const sx = x1 + ux*r, sy = y1 + uy*r;
+    const ex = x2 - ux*r, ey = y2 - uy*r;
+    // Line
+    const line = createSVG('line');
+    line.setAttribute('x1', sx); line.setAttribute('y1', sy);
+    line.setAttribute('x2', ex - ux*8); line.setAttribute('y2', ey - uy*8);
+    line.setAttribute('stroke', color); line.setAttribute('stroke-width', width || 2.5);
+    line.setAttribute('stroke-linecap', 'round');
+    if (dashed) line.setAttribute('stroke-dasharray', '6,4');
+    if (cls) line.setAttribute('class', cls);
+    g.appendChild(line);
+    // Arrowhead
+    const angle = Math.atan2(dy, dx);
+    const s = 12;
+    const p = createSVG('polygon');
+    const p1x = ex, p1y = ey;
+    const p2x = ex - s*Math.cos(angle - Math.PI/7), p2y = ey - s*Math.sin(angle - Math.PI/7);
+    const p3x = ex - s*Math.cos(angle + Math.PI/7), p3y = ey - s*Math.sin(angle + Math.PI/7);
+    p.setAttribute('points', `${p1x},${p1y} ${p2x},${p2y} ${p3x},${p3y}`);
+    p.setAttribute('fill', color);
+    if (cls) p.setAttribute('class', cls);
+    g.appendChild(p);
+    svg.appendChild(g);
+    return g;
+}
+
+function drawCutMark(svg, x1, y1, x2, y2) {
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    // Red X mark
+    const g = createSVG('g');
+    g.setAttribute('class', 'cut-marker');
+    const size = 16;
+    const l1 = createSVG('line');
+    l1.setAttribute('x1', mx - size); l1.setAttribute('y1', my - size);
+    l1.setAttribute('x2', mx + size); l1.setAttribute('y2', my + size);
+    l1.setAttribute('stroke', '#ef4444'); l1.setAttribute('stroke-width', 4);
+    l1.setAttribute('stroke-linecap', 'round');
+    const l2 = createSVG('line');
+    l2.setAttribute('x1', mx + size); l2.setAttribute('y1', my - size);
+    l2.setAttribute('x2', mx - size); l2.setAttribute('y2', my + size);
+    l2.setAttribute('stroke', '#ef4444'); l2.setAttribute('stroke-width', 4);
+    l2.setAttribute('stroke-linecap', 'round');
+    g.appendChild(l1); g.appendChild(l2);
+    svg.appendChild(g);
+}
+
+function drawDashedLine(svg, x1, y1, x2, y2, color) {
+    const g = createSVG('g');
+    const dx = x2 - x1, dy = y2 - y1;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const ux = dx/dist, uy = dy/dist;
+    const r = 30;
+    const sx = x1 + ux*r, sy = y1 + uy*r;
+    const ex = x2 - ux*r, ey = y2 - uy*r;
+    const line = createSVG('line');
+    line.setAttribute('x1', sx); line.setAttribute('y1', sy);
+    line.setAttribute('x2', ex); line.setAttribute('y2', ey);
+    line.setAttribute('stroke', color); line.setAttribute('stroke-width', 2.5);
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('stroke-dasharray', '4,6');
+    line.setAttribute('opacity', '0.4');
+    g.appendChild(line);
+    svg.appendChild(g);
+}
+
+// ============================================================
+//  SECTION 2: OBSERVE vs INTERVENE DAGS
+// ============================================================
+let currentMode = 'observe';
+
+const DAG_NODES = {
+    Z: { x: 180, y: 50, label: 'Z', labelZh: 'Z (混杂)', labelEn: 'Z (Confounder)' },
+    X: { x: 80, y: 200, label: 'X', labelZh: 'X (处理)', labelEn: 'X (Treatment)' },
+    Y: { x: 280, y: 200, label: 'Y', labelZh: 'Y (结果)', labelEn: 'Y (Outcome)' },
+};
+
+function drawObserveDAG() {
+    const svg = document.getElementById('svg-observe');
+    svg.innerHTML = '';
+    const {Z, X, Y} = DAG_NODES;
+    drawArrowLine(svg, Z.x, Z.y, X.x, X.y, '#6366f1', 2.5);
+    drawArrowLine(svg, Z.x, Z.y, Y.x, Y.y, '#6366f1', 2.5);
+    drawArrowLine(svg, X.x, X.y, Y.x, Y.y, '#10b981', 3);
+    drawNode(svg, Z.x, Z.y, 'Z', '#8b5cf6');
+    drawNode(svg, X.x, X.y, 'X', '#6366f1');
+    drawNode(svg, Y.x, Y.y, 'Y', '#10b981');
+    // Labels
+    const labels = [
+        { x: Z.x, y: Z.y - 38, text: lang === 'zh' ? '混杂变量' : 'Confounder' },
+        { x: X.x, y: X.y + 46, text: lang === 'zh' ? '处理/原因' : 'Treatment' },
+        { x: Y.x, y: Y.y + 46, text: lang === 'zh' ? '结果' : 'Outcome' },
+    ];
+    labels.forEach(l => {
+        const t = createSVG('text');
+        t.setAttribute('x', l.x); t.setAttribute('y', l.y);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('font-size', '12'); t.setAttribute('fill', '#64748b');
+        t.setAttribute('font-family', 'system-ui'); t.setAttribute('font-weight', '600');
+        t.textContent = l.text;
+        svg.appendChild(t);
+    });
+}
+
+function drawInterveneDAG() {
+    const svg = document.getElementById('svg-intervene');
+    svg.innerHTML = '';
+    const {Z, X, Y} = DAG_NODES;
+    // Cut edge Z -> X (dashed, faded)
+    drawDashedLine(svg, Z.x, Z.y, X.x, X.y, '#ef4444');
+    drawCutMark(svg, Z.x, Z.y, X.x, X.y);
+    // Keep Z -> Y
+    drawArrowLine(svg, Z.x, Z.y, Y.x, Y.y, '#6366f1', 2.5);
+    // Keep X -> Y (highlighted)
+    drawArrowLine(svg, X.x, X.y, Y.x, Y.y, '#10b981', 3.5);
+    drawNode(svg, Z.x, Z.y, 'Z', '#8b5cf6');
+    drawNode(svg, X.x, X.y, 'X', '#f59e0b'); // highlighted
+    drawNode(svg, Y.x, Y.y, 'Y', '#10b981');
+    // Labels
+    const labels = [
+        { x: Z.x, y: Z.y - 38, text: lang === 'zh' ? '混杂变量' : 'Confounder' },
+        { x: X.x, y: X.y + 46, text: 'do(X = x)', color: '#f59e0b' },
+        { x: Y.x, y: Y.y + 46, text: lang === 'zh' ? '结果' : 'Outcome' },
+    ];
+    labels.forEach(l => {
+        const t = createSVG('text');
+        t.setAttribute('x', l.x); t.setAttribute('y', l.y);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('font-size', '12'); t.setAttribute('fill', l.color || '#64748b');
+        t.setAttribute('font-family', 'system-ui'); t.setAttribute('font-weight', '700');
+        t.textContent = l.text;
+        svg.appendChild(t);
+    });
+    // "Cut" annotation
+    const cutLabel = createSVG('text');
+    const mx = (Z.x + X.x)/2 - 20, my = (Z.y + X.y)/2;
+    cutLabel.setAttribute('x', mx - 12); cutLabel.setAttribute('y', my + 4);
+    cutLabel.setAttribute('text-anchor', 'middle');
+    cutLabel.setAttribute('font-size', '13'); cutLabel.setAttribute('fill', '#ef4444');
+    cutLabel.setAttribute('font-weight', '800'); cutLabel.setAttribute('font-family', 'system-ui');
+    cutLabel.textContent = lang === 'zh' ? '✂ 切断!' : '✂ CUT!';
+    svg.appendChild(cutLabel);
+}
+
+function setMode(mode) {
+    currentMode = mode;
+    document.getElementById('btn-observe').classList.toggle('active', mode === 'observe');
+    document.getElementById('btn-intervene').classList.toggle('active', mode === 'intervene');
+    document.getElementById('dag-panel-observe').classList.toggle('active-panel', mode === 'observe');
+    document.getElementById('dag-panel-intervene').classList.toggle('active-panel', mode === 'intervene');
+    drawObserveDAG();
+    drawInterveneDAG();
+    // Update formula
+    const fb = document.getElementById('formula-mode');
+    if (mode === 'observe') {
+        fb.className = 'formula-box danger';
+        fb.innerHTML = lang === 'zh'
+            ? 'P(Y | X = x) = <span style="color:var(--danger)">包含混杂因素 Z 的影响 ❌</span>'
+            : 'P(Y | X = x) = <span style="color:var(--danger)">Includes confounding from Z ❌</span>';
+    } else {
+        fb.className = 'formula-box success';
+        fb.innerHTML = lang === 'zh'
+            ? 'P(Y | do(X = x)) = Σ<sub>z</sub> P(Y | X=x, Z=z) P(Z=z)&nbsp;&nbsp;<span style="color:var(--success)">纯因果效应 ✓</span>'
+            : 'P(Y | do(X = x)) = Σ<sub>z</sub> P(Y | X=x, Z=z) P(Z=z)&nbsp;&nbsp;<span style="color:var(--success)">Pure causal effect ✓</span>';
+    }
+}
+
+// ============================================================
+//  SECTION 3: SIMPSON'S PARADOX
+// ============================================================
+let currentSimpson = 'overall';
+
+function showSimpson(view) {
+    currentSimpson = view;
+    document.querySelectorAll('.simpson-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('simpson-' + view).classList.add('active');
+    const container = document.getElementById('simpson-table-container');
+    const result = document.getElementById('simpson-result');
+
+    if (view === 'overall') {
+        container.innerHTML = lang === 'zh' ? `
+        <table class="data-table">
+            <tr><th></th><th>服药 (X=1)</th><th>未服药 (X=0)</th></tr>
+            <tr><td><strong>总人数</strong></td><td>400</td><td>400</td></tr>
+            <tr><td><strong>康复人数</strong></td><td>200</td><td>224</td></tr>
+            <tr><td><strong>康复率</strong></td><td class="highlight-cell">50%</td><td class="success-cell">56%</td></tr>
+        </table>` : `
+        <table class="data-table">
+            <tr><th></th><th>Drug (X=1)</th><th>No Drug (X=0)</th></tr>
+            <tr><td><strong>Total</strong></td><td>400</td><td>400</td></tr>
+            <tr><td><strong>Recovered</strong></td><td>200</td><td>224</td></tr>
+            <tr><td><strong>Recovery Rate</strong></td><td class="highlight-cell">50%</td><td class="success-cell">56%</td></tr>
+        </table>`;
+        result.className = 'result-banner paradox';
+        result.innerHTML = lang === 'zh'
+            ? '⚠ 总体数据显示：服药组康复率 (50%) < 未服药组 (56%)。看起来药物有害！但这是辛普森悖论。'
+            : '⚠ Overall data shows: Drug group recovery (50%) < No-drug group (56%). The drug seems harmful! But this is Simpson\'s Paradox.';
+    } else if (view === 'stratified') {
+        container.innerHTML = lang === 'zh' ? `
+        <table class="data-table">
+            <tr><th></th><th colspan="2">轻症 (Z=0)</th><th colspan="2">重症 (Z=1)</th></tr>
+            <tr><th></th><th>服药</th><th>未服药</th><th>服药</th><th>未服药</th></tr>
+            <tr><td><strong>人数</strong></td><td>100</td><td>300</td><td>300</td><td>100</td></tr>
+            <tr><td><strong>康复</strong></td><td>80</td><td>216</td><td>120</td><td>8</td></tr>
+            <tr><td><strong>康复率</strong></td><td class="success-cell">80%</td><td>72%</td><td class="success-cell">40%</td><td class="highlight-cell">8%</td></tr>
+        </table>` : `
+        <table class="data-table">
+            <tr><th></th><th colspan="2">Mild (Z=0)</th><th colspan="2">Severe (Z=1)</th></tr>
+            <tr><th></th><th>Drug</th><th>No Drug</th><th>Drug</th><th>No Drug</th></tr>
+            <tr><td><strong>Count</strong></td><td>100</td><td>300</td><td>300</td><td>100</td></tr>
+            <tr><td><strong>Recovered</strong></td><td>80</td><td>216</td><td>120</td><td>8</td></tr>
+            <tr><td><strong>Recovery Rate</strong></td><td class="success-cell">80%</td><td>72%</td><td class="success-cell">40%</td><td class="highlight-cell">8%</td></tr>
+        </table>`;
+        result.className = 'result-banner causal';
+        result.innerHTML = lang === 'zh'
+            ? '✓ 分层后可以看到：<strong>在每一层中，服药组的康复率都更高！</strong>轻症：80% > 72%，重症：40% > 8%。悖论的原因：重症患者更倾向于服药（300 vs 100），且重症本身康复率低。'
+            : '✓ After stratification: <strong>In each stratum, the drug group has higher recovery!</strong> Mild: 80% > 72%, Severe: 40% > 8%. Paradox reason: severe patients are more likely to take the drug (300 vs 100), and severity reduces recovery.';
+    } else {
+        container.innerHTML = lang === 'zh' ? `
+        <table class="data-table">
+            <tr><th></th><th>do(X=1) 服药</th><th>do(X=0) 不服药</th></tr>
+            <tr><td><strong>后门调整公式</strong></td><td colspan="2">P(Y|do(X)) = Σ<sub>z</sub> P(Y|X,Z=z) · P(Z=z)</td></tr>
+            <tr><td><strong>P(Z=轻症) = 0.5</strong></td><td>0.80 × 0.5 = 0.40</td><td>0.72 × 0.5 = 0.36</td></tr>
+            <tr><td><strong>P(Z=重症) = 0.5</strong></td><td>0.40 × 0.5 = 0.20</td><td>0.08 × 0.5 = 0.04</td></tr>
+            <tr><td><strong>因果效应 P(Y|do(X))</strong></td><td class="success-cell">60%</td><td class="highlight-cell">40%</td></tr>
+        </table>` : `
+        <table class="data-table">
+            <tr><th></th><th>do(X=1) Drug</th><th>do(X=0) No Drug</th></tr>
+            <tr><td><strong>Backdoor Adjustment</strong></td><td colspan="2">P(Y|do(X)) = Σ<sub>z</sub> P(Y|X,Z=z) · P(Z=z)</td></tr>
+            <tr><td><strong>P(Z=mild) = 0.5</strong></td><td>0.80 × 0.5 = 0.40</td><td>0.72 × 0.5 = 0.36</td></tr>
+            <tr><td><strong>P(Z=severe) = 0.5</strong></td><td>0.40 × 0.5 = 0.20</td><td>0.08 × 0.5 = 0.04</td></tr>
+            <tr><td><strong>Causal Effect P(Y|do(X))</strong></td><td class="success-cell">60%</td><td class="highlight-cell">40%</td></tr>
+        </table>`;
+        result.className = 'result-banner causal';
+        result.innerHTML = lang === 'zh'
+            ? '✓ 因果效应：P(Y=1|do(X=1)) = 60% > P(Y=1|do(X=0)) = 40%。<strong>药物确实有效！</strong>因果效应 ATE = 20% (服药使康复率提高了 20 个百分点)。'
+            : '✓ Causal Effect: P(Y=1|do(X=1)) = 60% > P(Y=1|do(X=0)) = 40%. <strong>The drug is truly effective!</strong> ATE = 20% (drug increases recovery by 20 percentage points).';
+    }
+}
+
+// ============================================================
+//  SECTION 4: DO-CALCULUS RULES
+// ============================================================
+let currentRule = 1;
+
+const RULE_DETAILS = {
+    1: {
+        zh: {
+            title: '规则 1：观测值的插入/删除 (Insertion/Deletion of Observations)',
+            formula: 'P(Y | do(X), Z, W) = P(Y | do(X), Z)<br><span style="font-size:13px;color:var(--text-secondary)">条件：(Y ⫫ W | X, Z)<sub>G<sub>X̄</sub></sub>，即在删除指向 X 的所有边的图中，Y 和 W 在给定 {X, Z} 下 d-分离。</span>',
+            explanation: '<p><strong>直观理解：</strong>如果在干预了 X 并控制了 Z 的情况下，W 对 Y 没有信息增益（它们 d-分离），那么观测 W 不影响 Y 的分布——我们可以自由地添加或删除它。</p><p style="margin-top:8px"><strong>类比：</strong>就像你已经知道了考试成绩（Z）和学习时长（X），再告诉你昨天的天气（W）不会改变你对成绩的判断——因为天气与成绩在这些条件下无关。</p>',
+        },
+        en: {
+            title: 'Rule 1: Insertion/Deletion of Observations',
+            formula: 'P(Y | do(X), Z, W) = P(Y | do(X), Z)<br><span style="font-size:13px;color:var(--text-secondary)">Condition: (Y ⫫ W | X, Z)<sub>G<sub>X̄</sub></sub>, i.e., Y and W are d-separated given {X, Z} in the graph with all edges into X removed.</span>',
+            explanation: '<p><strong>Intuition:</strong> If after intervening on X and controlling for Z, W provides no additional information about Y (they are d-separated), then observing W does not affect Y\'s distribution — we can freely add or remove it.</p><p style="margin-top:8px"><strong>Analogy:</strong> If you already know the exam score (Z) and study hours (X), telling you yesterday\'s weather (W) won\'t change your judgment about the score — because weather is irrelevant under these conditions.</p>',
+        }
+    },
+    2: {
+        zh: {
+            title: '规则 2：干预与观测的交换 (Action/Observation Exchange)',
+            formula: 'P(Y | do(X), do(Z), W) = P(Y | do(X), Z, W)<br><span style="font-size:13px;color:var(--text-secondary)">条件：(Y ⫫ Z | X, W)<sub>G<sub>X̄,Z̲</sub></sub>，即在修改后的图中 Y 和 Z d-分离。这里 G<sub>X̄,Z̲</sub> 是删除 X 的入边和 Z 的出边后的图。</span>',
+            explanation: '<p><strong>直观理解：</strong>如果在特定的图条件下，干预 Z 和观测 Z 对 Y 的影响是一样的，那么可以将 do(Z) 简化为普通的条件概率 Z。这大大简化了计算！</p><p style="margin-top:8px"><strong>关键意义：</strong>这条规则是后门准则的理论基础。当后门路径被阻断时，do(Z) 可以被替换为观测 Z，使得因果效应可以从观测数据中估计。</p>',
+        },
+        en: {
+            title: 'Rule 2: Action/Observation Exchange',
+            formula: 'P(Y | do(X), do(Z), W) = P(Y | do(X), Z, W)<br><span style="font-size:13px;color:var(--text-secondary)">Condition: (Y ⫫ Z | X, W)<sub>G<sub>X̄,Z̲</sub></sub>, i.e., Y and Z are d-separated in the modified graph. G<sub>X̄,Z̲</sub> is the graph with X\'s incoming and Z\'s outgoing edges removed.</span>',
+            explanation: '<p><strong>Intuition:</strong> If under specific graph conditions, intervening on Z and observing Z have the same effect on Y, then do(Z) can be simplified to an ordinary conditional probability Z. This greatly simplifies computation!</p><p style="margin-top:8px"><strong>Key significance:</strong> This rule is the theoretical foundation of the backdoor criterion. When backdoor paths are blocked, do(Z) can be replaced by observing Z, making causal effects estimable from observational data.</p>',
+        }
+    },
+    3: {
+        zh: {
+            title: '规则 3：干预的插入/删除 (Insertion/Deletion of Actions)',
+            formula: 'P(Y | do(X), do(Z), W) = P(Y | do(X), W)<br><span style="font-size:13px;color:var(--text-secondary)">条件：(Y ⫫ Z | X, W)<sub>G<sub>X̄,Z̄(S)</sub></sub>，即在修改后的图中 Y 和 Z d-分离。这里 Z̄(S) 表示删除 Z 中非 W 祖先节点的入边。</span>',
+            explanation: '<p><strong>直观理解：</strong>如果没有从 Z 到 Y 的"活跃"因果路径（考虑了 X 的干预和 W 的条件化），那么干预 Z 对 Y 没有影响——do(Z) 可以直接删除。</p><p style="margin-top:8px"><strong>重要应用：</strong>这条规则常用于简化复杂的因果表达式。当我们确认某个干预变量对结果没有因果路径时，可以安全地忽略它。这在多步骤因果推导中非常有用。</p>',
+        },
+        en: {
+            title: 'Rule 3: Insertion/Deletion of Actions',
+            formula: 'P(Y | do(X), do(Z), W) = P(Y | do(X), W)<br><span style="font-size:13px;color:var(--text-secondary)">Condition: (Y ⫫ Z | X, W)<sub>G<sub>X̄,Z̄(S)</sub></sub>, Y and Z are d-separated in the modified graph. Z̄(S) means removing incoming edges of Z nodes that are not ancestors of W.</span>',
+            explanation: '<p><strong>Intuition:</strong> If there is no "active" causal path from Z to Y (considering X\'s intervention and W\'s conditioning), then intervening on Z has no effect on Y — do(Z) can be removed entirely.</p><p style="margin-top:8px"><strong>Key application:</strong> This rule is commonly used to simplify complex causal expressions. When we confirm that an intervention variable has no causal path to the outcome, we can safely ignore it. This is very useful in multi-step causal derivations.</p>',
+        }
+    }
+};
+
+function showRule(n) {
+    currentRule = n;
+    document.querySelectorAll('.rule-card').forEach((c, i) => c.classList.toggle('selected', i === n-1));
+    const detail = document.getElementById('rule-detail');
+    const d = RULE_DETAILS[n][lang];
+    detail.innerHTML = `
+        <h4>${d.title}</h4>
+        <div class="formula-box" style="margin:12px 0;font-size:15px;">${d.formula}</div>
+        <div style="font-size:14px;line-height:1.8;color:var(--text-secondary)">${d.explanation}</div>
+    `;
+    detail.className = 'rule-detail show';
+}
+
+// ============================================================
+//  SECTION 5: BACKDOOR & FRONTDOOR DAGS
+// ============================================================
+function drawBackdoorFrontdoor() {
+    // Backdoor DAG: Z -> X, Z -> Y, X -> Y
+    const svgBD = document.getElementById('svg-backdoor');
+    svgBD.innerHTML = '';
+    const bdZ = { x: 180, y: 40 }, bdX = { x: 80, y: 180 }, bdY = { x: 280, y: 180 };
+    drawArrowLine(svgBD, bdZ.x, bdZ.y, bdX.x, bdX.y, '#8b5cf6', 2.5);
+    drawArrowLine(svgBD, bdZ.x, bdZ.y, bdY.x, bdY.y, '#8b5cf6', 2.5);
+    drawArrowLine(svgBD, bdX.x, bdX.y, bdY.x, bdY.y, '#10b981', 3);
+    drawNode(svgBD, bdZ.x, bdZ.y, 'Z', '#8b5cf6');
+    drawNode(svgBD, bdX.x, bdX.y, 'X', '#6366f1');
+    drawNode(svgBD, bdY.x, bdY.y, 'Y', '#10b981');
+    // Label: "control Z"
+    const lbl = createSVG('text');
+    lbl.setAttribute('x', bdZ.x); lbl.setAttribute('y', bdZ.y - 36);
+    lbl.setAttribute('text-anchor', 'middle');
+    lbl.setAttribute('font-size', '12'); lbl.setAttribute('fill', '#8b5cf6');
+    lbl.setAttribute('font-weight', '700'); lbl.setAttribute('font-family', 'system-ui');
+    lbl.textContent = lang === 'zh' ? '控制 Z ✓' : 'Control Z ✓';
+    svgBD.appendChild(lbl);
+
+    // Frontdoor DAG: X -> M -> Y, U -> X, U -> Y (U is hidden)
+    const svgFD = document.getElementById('svg-frontdoor');
+    svgFD.innerHTML = '';
+    const fdX = { x: 60, y: 120 }, fdM = { x: 180, y: 120 }, fdY = { x: 300, y: 120 }, fdU = { x: 180, y: 30 };
+    // U (dashed/hidden)
+    const uCircle = createSVG('circle');
+    uCircle.setAttribute('cx', fdU.x); uCircle.setAttribute('cy', fdU.y); uCircle.setAttribute('r', 22);
+    uCircle.setAttribute('fill', 'none'); uCircle.setAttribute('stroke', '#94a3b8');
+    uCircle.setAttribute('stroke-width', 2); uCircle.setAttribute('stroke-dasharray', '4,3');
+    svgFD.appendChild(uCircle);
+    const uText = createSVG('text');
+    uText.setAttribute('x', fdU.x); uText.setAttribute('y', fdU.y);
+    uText.setAttribute('text-anchor', 'middle'); uText.setAttribute('dy', '0.35em');
+    uText.setAttribute('fill', '#94a3b8'); uText.setAttribute('font-weight', '700');
+    uText.setAttribute('font-size', '14'); uText.setAttribute('font-family', 'system-ui');
+    uText.textContent = 'U';
+    svgFD.appendChild(uText);
+    // Hidden label
+    const uLbl = createSVG('text');
+    uLbl.setAttribute('x', fdU.x); uLbl.setAttribute('y', fdU.y - 30);
+    uLbl.setAttribute('text-anchor', 'middle');
+    uLbl.setAttribute('font-size', '11'); uLbl.setAttribute('fill', '#94a3b8');
+    uLbl.setAttribute('font-weight', '600'); uLbl.setAttribute('font-family', 'system-ui');
+    uLbl.textContent = lang === 'zh' ? '(隐变量)' : '(Hidden)';
+    svgFD.appendChild(uLbl);
+
+    drawArrowLine(svgFD, fdU.x, fdU.y, fdX.x, fdX.y, '#94a3b8', 2, true);
+    drawArrowLine(svgFD, fdU.x, fdU.y, fdY.x, fdY.y, '#94a3b8', 2, true);
+    drawArrowLine(svgFD, fdX.x, fdX.y, fdM.x, fdM.y, '#6366f1', 3);
+    drawArrowLine(svgFD, fdM.x, fdM.y, fdY.x, fdY.y, '#10b981', 3);
+    drawNode(svgFD, fdX.x, fdX.y, 'X', '#6366f1');
+    drawNode(svgFD, fdM.x, fdM.y, 'M', '#f59e0b');
+    drawNode(svgFD, fdY.x, fdY.y, 'Y', '#10b981');
+    // M label
+    const mLbl = createSVG('text');
+    mLbl.setAttribute('x', fdM.x); mLbl.setAttribute('y', fdM.y + 42);
+    mLbl.setAttribute('text-anchor', 'middle');
+    mLbl.setAttribute('font-size', '12'); mLbl.setAttribute('fill', '#f59e0b');
+    mLbl.setAttribute('font-weight', '700'); mLbl.setAttribute('font-family', 'system-ui');
+    mLbl.textContent = lang === 'zh' ? '中介变量 M' : 'Mediator M';
+    svgFD.appendChild(mLbl);
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+function init() {
+    setMode('observe');
+    showSimpson('overall');
+    showRule(1);
+    drawBackdoorFrontdoor();
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>反事实推理 | Counterfactual Reasoning</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-light: #818cf8;
+            --primary-dark: #4f46e5;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --purple: #8b5cf6;
+            --teal: #14b8a6;
+            --rose: #f43f5e;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        #app {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        /* ===== LANG TOGGLE ===== */
+        .lang-toggle {
+            position: fixed;
+            top: 16px;
+            right: 24px;
+            z-index: 100;
+            display: flex;
+            background: var(--card);
+            border-radius: 10px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.10);
+            overflow: hidden;
+            border: 2px solid var(--border);
+        }
+        .lang-btn {
+            padding: 7px 18px;
+            border: none;
+            background: transparent;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .lang-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+        .lang-btn:hover:not(.active) {
+            background: #f1f5f9;
+            color: var(--primary);
+        }
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            margin-bottom: 12px;
+            transition: color 0.2s;
+        }
+        .back-link:hover { color: var(--primary); }
+        /* ===== HEADER ===== */
+        header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        header h1 {
+            font-size: 32px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--rose), var(--purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+        header .subtitle {
+            font-size: 15px;
+            color: var(--text-secondary);
+            max-width: 700px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+        /* ===== SECTIONS ===== */
+        .section {
+            background: var(--card);
+            border-radius: 20px;
+            padding: 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+            animation: fadeIn 0.5s ease;
+        }
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .section-number {
+            width: 36px; height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--rose), var(--purple));
+            color: white;
+            font-size: 16px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .section-title {
+            font-size: 22px;
+            font-weight: 700;
+        }
+        .section p, .section li {
+            font-size: 15px;
+            line-height: 1.8;
+            color: var(--text-secondary);
+        }
+        .section p strong { color: var(--text); }
+        .section ul, .section ol { padding-left: 20px; margin: 12px 0; }
+        .section li { margin-bottom: 6px; }
+        /* ===== FORMULA BOX ===== */
+        .formula-box {
+            padding: 16px 20px;
+            background: #f8fafc;
+            border-radius: 12px;
+            border-left: 4px solid var(--primary);
+            font-family: 'Georgia', serif;
+            font-size: 17px;
+            text-align: center;
+            letter-spacing: 0.3px;
+            margin: 16px 0;
+            line-height: 1.8;
+        }
+        .formula-box.rose { border-left-color: var(--rose); background: #fff1f2; }
+        .formula-box.purple { border-left-color: var(--purple); background: #faf5ff; }
+        .formula-box.teal { border-left-color: var(--teal); background: #f0fdfa; }
+        /* ===== WORLD SPLIT VIEW ===== */
+        .worlds-container {
+            display: grid;
+            grid-template-columns: 1fr 60px 1fr;
+            gap: 0;
+            margin: 24px 0;
+            align-items: stretch;
+        }
+        .world-panel {
+            border-radius: 16px;
+            padding: 24px;
+            border: 3px solid;
+            position: relative;
+            transition: all 0.3s;
+        }
+        .world-panel.real {
+            background: linear-gradient(135deg, #f0f9ff, #eff6ff);
+            border-color: var(--info);
+        }
+        .world-panel.counter {
+            background: linear-gradient(135deg, #fdf2f8, #faf5ff);
+            border-color: var(--rose);
+        }
+        .world-panel h3 {
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .world-panel.real h3 { color: #1e40af; }
+        .world-panel.counter h3 { color: #be123c; }
+        .world-panel p { font-size: 14px; line-height: 1.7; }
+        .world-panel svg {
+            width: 100%;
+            height: 200px;
+            display: block;
+            margin: 12px 0;
+        }
+        .world-divider {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            color: var(--text-secondary);
+            font-weight: 700;
+        }
+        .world-divider span {
+            writing-mode: vertical-lr;
+            font-size: 13px;
+            color: var(--text-secondary);
+            letter-spacing: 2px;
+        }
+        /* ===== THREE STEP PROCEDURE ===== */
+        .steps-timeline {
+            display: flex;
+            gap: 0;
+            margin: 24px 0;
+            position: relative;
+        }
+        .step-card {
+            flex: 1;
+            padding: 24px 20px;
+            border-radius: 16px;
+            border: 2px solid var(--border);
+            background: var(--card);
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .step-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+        }
+        .step-card.active {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+        }
+        .step-card.step-1.active { border-color: var(--info); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+        .step-card.step-2.active { border-color: var(--warning); box-shadow: 0 0 0 3px rgba(245,158,11,0.15); }
+        .step-card.step-3.active { border-color: var(--success); box-shadow: 0 0 0 3px rgba(16,185,129,0.15); }
+        .step-badge {
+            display: inline-block;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: white;
+        }
+        .step-1 .step-badge { background: var(--info); }
+        .step-2 .step-badge { background: var(--warning); }
+        .step-3 .step-badge { background: var(--success); }
+        .step-card h4 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .step-card p {
+            font-size: 13px;
+            line-height: 1.7;
+            color: var(--text-secondary);
+        }
+        .step-connector {
+            width: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+        /* ===== STEP DETAIL ===== */
+        .step-detail {
+            padding: 28px;
+            border-radius: 16px;
+            border: 2px solid var(--primary-light);
+            background: #f8fafc;
+            margin-top: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+        .step-detail h4 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        .step-detail p {
+            font-size: 14px;
+            line-height: 1.8;
+            margin-bottom: 10px;
+        }
+        .step-detail svg {
+            width: 100%;
+            max-width: 500px;
+            height: 220px;
+            display: block;
+            margin: 16px auto;
+        }
+        /* ===== EXAMPLE ===== */
+        .example-box {
+            background: linear-gradient(135deg, #fdf2f8, #faf5ff);
+            border-radius: 16px;
+            padding: 24px;
+            margin: 20px 0;
+            border: 1px solid #fce7f3;
+        }
+        .example-box h4 {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--rose);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .example-box p, .example-box li {
+            font-size: 14px;
+            line-height: 1.8;
+        }
+        /* ===== INSIGHT ===== */
+        .insight-box {
+            display: flex;
+            gap: 14px;
+            padding: 16px 20px;
+            background: linear-gradient(135deg, #fef3c7, #fefce8);
+            border-radius: 12px;
+            border-left: 4px solid var(--warning);
+            margin: 16px 0;
+            align-items: flex-start;
+        }
+        .insight-box .insight-icon { font-size: 24px; flex-shrink: 0; }
+        .insight-box p { font-size: 14px; line-height: 1.7; }
+        /* ===== LADDER ===== */
+        .ladder-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            margin: 24px auto;
+            max-width: 600px;
+        }
+        .ladder-rung {
+            display: flex;
+            align-items: center;
+            padding: 18px 24px;
+            border-radius: 14px;
+            border: 2px solid var(--border);
+            background: var(--card);
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        .ladder-rung:hover {
+            transform: translateX(4px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+        }
+        .ladder-rung.rung-3 { border-color: var(--rose); background: #fff1f2; }
+        .ladder-rung.rung-2 { border-color: var(--warning); background: #fffbeb; }
+        .ladder-rung.rung-1 { border-color: var(--info); background: #eff6ff; }
+        .ladder-level {
+            width: 48px; height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            font-weight: 800;
+            color: white;
+            flex-shrink: 0;
+            margin-right: 16px;
+        }
+        .rung-3 .ladder-level { background: var(--rose); }
+        .rung-2 .ladder-level { background: var(--warning); }
+        .rung-1 .ladder-level { background: var(--info); }
+        .ladder-text h4 { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+        .ladder-text p { font-size: 13px; line-height: 1.5; }
+        .ladder-connector {
+            width: 2px;
+            height: 16px;
+            background: var(--border);
+            margin: 0 auto;
+        }
+        /* ===== INTERACTIVE WALKTHROUGH ===== */
+        .walkthrough {
+            margin: 24px 0;
+        }
+        .walk-controls {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin: 20px 0;
+        }
+        .walk-btn {
+            padding: 10px 24px;
+            border-radius: 10px;
+            border: 2px solid var(--border);
+            background: var(--card);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text);
+        }
+        .walk-btn:hover {
+            border-color: var(--primary-light);
+            color: var(--primary);
+        }
+        .walk-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .walk-btn:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+        .walk-display {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 24px;
+            border: 2px solid var(--border);
+            min-height: 340px;
+        }
+        .walk-display h4 {
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        .walk-display p {
+            font-size: 14px;
+            line-height: 1.8;
+        }
+        .walk-display svg {
+            width: 100%;
+            max-width: 500px;
+            height: 240px;
+            display: block;
+            margin: 16px auto;
+        }
+        .progress-bar {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 16px;
+        }
+        .progress-dot {
+            flex: 1;
+            height: 4px;
+            border-radius: 2px;
+            background: var(--border);
+            transition: background 0.3s;
+        }
+        .progress-dot.done { background: var(--primary); }
+        .progress-dot.current { background: var(--warning); }
+        /* ===== DATA CARD ===== */
+        .data-row {
+            display: flex;
+            gap: 12px;
+            margin: 12px 0;
+            flex-wrap: wrap;
+        }
+        .data-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            background: #f1f5f9;
+            border: 1px solid var(--border);
+        }
+        .data-chip .chip-label { color: var(--text-secondary); font-weight: 500; }
+        .data-chip .chip-value { color: var(--text); }
+        .data-chip.highlight { background: #fef3c7; border-color: var(--warning); }
+        .data-chip.result { background: #f0fdf4; border-color: var(--success); }
+        .data-chip.counter-result { background: #fff1f2; border-color: var(--rose); }
+        /* ===== COMPARE TABLE ===== */
+        .compare-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            margin: 16px 0;
+        }
+        .compare-table th {
+            padding: 12px 16px;
+            background: #f1f5f9;
+            font-weight: 700;
+            border-bottom: 2px solid var(--border);
+        }
+        .compare-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .compare-table tr:hover { background: #f8fafc; }
+        /* ===== ANIMATIONS ===== */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(244,63,94,0); }
+            50% { box-shadow: 0 0 20px 4px rgba(244,63,94,0.2); }
+        }
+        .pulse { animation: pulse 1.5s ease infinite; }
+        .glow { animation: glow 2s ease infinite; }
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .worlds-container { grid-template-columns: 1fr; }
+            .world-divider { display: none; }
+            .steps-timeline { flex-direction: column; }
+            .step-connector { width: auto; height: 20px; transform: rotate(90deg); }
+            header h1 { font-size: 24px; }
+            .section { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+<div class="lang-toggle">
+    <button class="lang-btn active" data-lang="zh" onclick="setLang('zh')">中文</button>
+    <button class="lang-btn" data-lang="en" onclick="setLang('en')">EN</button>
+</div>
+
+<div id="app">
+    <a href="index.html" class="back-link">← <span data-i18n="back">返回主页</span></a>
+
+    <header>
+        <h1 data-i18n="title">反事实推理</h1>
+        <p class="subtitle" data-i18n="subtitle">"如果当初我做了不同的选择，结果会怎样？" —— 因果推断的最高层次</p>
+    </header>
+
+    <!-- ===== SECTION 1: Pearl's Causal Ladder ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">1</div>
+            <h2 class="section-title" data-i18n="s1_title">Pearl 的因果阶梯 (Ladder of Causation)</h2>
+        </div>
+        <p data-i18n="s1_p1">Judea Pearl 提出了著名的<strong>因果推断三层阶梯</strong>（Ladder of Causation），反事实推理位于最高层。每一层都比前一层更强大，且<strong>高层问题无法仅由低层数据回答</strong>。</p>
+
+        <div class="ladder-container">
+            <div class="ladder-rung rung-3 glow">
+                <div class="ladder-level">3</div>
+                <div class="ladder-text">
+                    <h4 data-i18n="ladder3_title">反事实 (Counterfactual) — "想象"</h4>
+                    <p data-i18n="ladder3_desc">"如果当初 X 不同，Y 会怎样？" — Y<sub>x</sub>(u) — 需要结构因果模型 (SCM)</p>
+                </div>
+            </div>
+            <div class="ladder-connector"></div>
+            <div class="ladder-rung rung-2">
+                <div class="ladder-level">2</div>
+                <div class="ladder-text">
+                    <h4 data-i18n="ladder2_title">干预 (Intervention) — "行动"</h4>
+                    <p data-i18n="ladder2_desc">"如果我执行 do(X)，Y 会怎样？" — P(Y|do(X)) — 需要因果图 + Do-Calculus</p>
+                </div>
+            </div>
+            <div class="ladder-connector"></div>
+            <div class="ladder-rung rung-1">
+                <div class="ladder-level">1</div>
+                <div class="ladder-text">
+                    <h4 data-i18n="ladder1_title">关联 (Association) — "观察"</h4>
+                    <p data-i18n="ladder1_desc">"观察到 X 时，Y 的概率是多少？" — P(Y|X) — 只需统计数据</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="insight-box">
+            <div class="insight-icon">💡</div>
+            <p data-i18n="s1_insight"><strong>关键洞察：</strong>反事实推理是因果推断的最高层次，因为它不仅要求理解"干预后会发生什么"（第 2 层），还要求我们能够为<strong>特定个体</strong>推理"在另一种情况下，<strong>本应</strong>发生什么"。这超越了群体层面的因果效应，进入了<strong>个体层面</strong>的因果推断。</p>
+        </div>
+    </div>
+
+    <!-- ===== SECTION 2: What is Counterfactual ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">2</div>
+            <h2 class="section-title" data-i18n="s2_title">什么是反事实？</h2>
+        </div>
+        <p data-i18n="s2_p1">反事实（Counterfactual）是指对一个<strong>与事实相反的假设情境</strong>进行推理。它的核心问题是：</p>
+
+        <div class="formula-box rose">
+            <span data-i18n="s2_core_q">"假如当初做了<strong>不同的选择</strong>，结果<strong>会</strong>怎样？"<br>Y<sub>x'</sub>(u) = ? — 在个体 u 身上，如果 X 被设为 x'（与事实不同），Y 的值是什么？</span>
+        </div>
+
+        <div class="example-box">
+            <h4 data-i18n="s2_example_title">💊 具体例子：药物治疗</h4>
+            <p data-i18n="s2_example_body"><strong>事实：</strong>患者张三服了药（X=1），但没有康复（Y=0）。<br><br><strong>反事实问题：</strong>"如果张三<strong>当初没有服药</strong>（X=0），他是否会康复（Y=?）？"<br><br>这个问题涉及一个<strong>平行世界</strong>：在那个世界里，一切条件（张三的身体状况、基因等 U）都相同，唯一的区别是他没有服药。我们想知道在那个平行世界中，他的康复情况。</p>
+        </div>
+
+        <!-- Real vs Counterfactual World -->
+        <div class="worlds-container">
+            <div class="world-panel real">
+                <h3 data-i18n="real_world_title">🌍 现实世界 (Factual)</h3>
+                <svg id="svg-real-world" viewBox="0 0 340 200"></svg>
+                <div class="data-row">
+                    <div class="data-chip"><span class="chip-label">U:</span> <span class="chip-value" data-i18n="fact_u">体质较弱</span></div>
+                    <div class="data-chip highlight"><span class="chip-label">X:</span> <span class="chip-value" data-i18n="fact_x">服药 (1)</span></div>
+                    <div class="data-chip counter-result"><span class="chip-label">Y:</span> <span class="chip-value" data-i18n="fact_y">未康复 (0)</span></div>
+                </div>
+            </div>
+            <div class="world-divider">
+                <span>VS</span>
+            </div>
+            <div class="world-panel counter">
+                <h3 data-i18n="counter_world_title">🌌 平行世界 (Counterfactual)</h3>
+                <svg id="svg-counter-world" viewBox="0 0 340 200"></svg>
+                <div class="data-row">
+                    <div class="data-chip"><span class="chip-label">U:</span> <span class="chip-value" data-i18n="cf_u">体质较弱 (不变)</span></div>
+                    <div class="data-chip highlight"><span class="chip-label">X:</span> <span class="chip-value" data-i18n="cf_x">未服药 (0)</span></div>
+                    <div class="data-chip counter-result"><span class="chip-label">Y:</span> <span class="chip-value" data-i18n="cf_y">未康复 (0) ?</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="insight-box">
+            <div class="insight-icon">🔑</div>
+            <p data-i18n="s2_insight"><strong>反事实与干预的区别：</strong>干预 P(Y|do(X=0)) 是一个<strong>群体层面</strong>的问题——"如果我们随机让所有人不服药，康复率是多少？"。而反事实 Y<sub>X=0</sub>(u) 是一个<strong>个体层面</strong>的问题——"对于这个<strong>特定的</strong>患者张三（已知他的所有特征 u），如果他不服药，结果会怎样？" 反事实利用了已经观察到的<strong>证据</strong>来个性化推理。</p>
+        </div>
+    </div>
+
+    <!-- ===== SECTION 3: Three-Step Procedure ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">3</div>
+            <h2 class="section-title" data-i18n="s3_title">三步走程序 (Three-Step Procedure)</h2>
+        </div>
+        <p data-i18n="s3_desc">Pearl 提出了计算反事实量的标准方法——<strong>三步走程序</strong>。这三个步骤将复杂的反事实问题分解为可计算的步骤：</p>
+
+        <div class="steps-timeline">
+            <div class="step-card step-1 active" onclick="showStep(1)">
+                <div class="step-badge" data-i18n="step1_badge">第 1 步</div>
+                <h4 data-i18n="step1_title">溯因 (Abduction)</h4>
+                <p data-i18n="step1_short">根据观察到的证据 e，更新外生变量 U 的概率分布 P(U|e)。</p>
+            </div>
+            <div class="step-connector">→</div>
+            <div class="step-card step-2" onclick="showStep(2)">
+                <div class="step-badge" data-i18n="step2_badge">第 2 步</div>
+                <h4 data-i18n="step2_title">行动 (Action)</h4>
+                <p data-i18n="step2_short">在模型中执行 do(X=x')——修改结构方程，将 X 设为反事实值。</p>
+            </div>
+            <div class="step-connector">→</div>
+            <div class="step-card step-3" onclick="showStep(3)">
+                <div class="step-badge" data-i18n="step3_badge">第 3 步</div>
+                <h4 data-i18n="step3_title">预测 (Prediction)</h4>
+                <p data-i18n="step3_short">在修改后的模型和更新后的 U 基础上，计算 Y 的反事实值。</p>
+            </div>
+        </div>
+
+        <div class="step-detail" id="step-detail-area">
+            <!-- Filled by JS -->
+        </div>
+    </div>
+
+    <!-- ===== SECTION 4: Walkthrough Example ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">4</div>
+            <h2 class="section-title" data-i18n="s4_title">完整例子：三步走演练</h2>
+        </div>
+        <p data-i18n="s4_desc">让我们用一个具体的结构因果模型 (SCM) 来演示三步走程序的每一步。</p>
+
+        <div class="example-box">
+            <h4 data-i18n="s4_example_title">🏥 医疗场景 SCM</h4>
+            <p data-i18n="s4_example_body">
+                <strong>结构因果模型：</strong><br>
+                • U<sub>Z</sub> ~ Bernoulli(0.5) （外生变量：体质因子）<br>
+                • U<sub>X</sub> ~ Bernoulli(0.5) （外生变量：服药倾向）<br>
+                • U<sub>Y</sub> ~ Bernoulli(0.3) （外生变量：自愈因子）<br>
+                • Z := U<sub>Z</sub> （疾病严重程度：0=轻症，1=重症）<br>
+                • X := f(Z, U<sub>X</sub>) （服药决策：重症更可能服药）<br>
+                • Y := g(X, Z, U<sub>Y</sub>) （康复：取决于服药、病情和自愈）<br><br>
+                <strong>观察到的事实：</strong>Z=1（重症），X=1（服药），Y=0（未康复）<br>
+                <strong>反事实问题：</strong>如果张三没有服药 (X=0)，会怎样？
+            </p>
+        </div>
+
+        <div class="walkthrough">
+            <div class="progress-bar" id="walk-progress">
+                <div class="progress-dot current" id="prog-0"></div>
+                <div class="progress-dot" id="prog-1"></div>
+                <div class="progress-dot" id="prog-2"></div>
+                <div class="progress-dot" id="prog-3"></div>
+            </div>
+
+            <div class="walk-display" id="walk-display">
+                <!-- Filled by JS -->
+            </div>
+
+            <div class="walk-controls">
+                <button class="walk-btn" onclick="walkPrev()" id="walk-prev-btn" disabled data-i18n="walk_prev">← 上一步</button>
+                <button class="walk-btn active" onclick="walkNext()" id="walk-next-btn" data-i18n="walk_next">下一步 →</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SECTION 5: Applications ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">5</div>
+            <h2 class="section-title" data-i18n="s5_title">反事实的应用场景</h2>
+        </div>
+
+        <table class="compare-table">
+            <thead>
+                <tr>
+                    <th data-i18n="app_field">领域</th>
+                    <th data-i18n="app_question">反事实问题</th>
+                    <th data-i18n="app_example">具体例子</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong data-i18n="app_med">医学</strong></td>
+                    <td data-i18n="app_med_q">"如果患者没有接受这个治疗方案...?"</td>
+                    <td data-i18n="app_med_ex">个体治疗效应 (ITE) 估计</td>
+                </tr>
+                <tr>
+                    <td><strong data-i18n="app_law">法律</strong></td>
+                    <td data-i18n="app_law_q">"如果被告没有做出那个行为...?"</td>
+                    <td data-i18n="app_law_ex">"But-for" 因果责任判定</td>
+                </tr>
+                <tr>
+                    <td><strong data-i18n="app_ai">AI 公平性</strong></td>
+                    <td data-i18n="app_ai_q">"如果申请人的性别/种族不同...?"</td>
+                    <td data-i18n="app_ai_ex">反事实公平性 (Counterfactual Fairness)</td>
+                </tr>
+                <tr>
+                    <td><strong data-i18n="app_policy">政策评估</strong></td>
+                    <td data-i18n="app_policy_q">"如果没有实施这项政策...?"</td>
+                    <td data-i18n="app_policy_ex">政策效果的事后评估</td>
+                </tr>
+                <tr>
+                    <td><strong data-i18n="app_ml">可解释 AI</strong></td>
+                    <td data-i18n="app_ml_q">"如果输入特征 X 不同...?"</td>
+                    <td data-i18n="app_ml_ex">反事实解释 (Counterfactual Explanations)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ===== SECTION 6: Summary ===== -->
+    <div class="section">
+        <div class="section-header">
+            <div class="section-number">✦</div>
+            <h2 class="section-title" data-i18n="s6_title">总结</h2>
+        </div>
+        <p data-i18n="s6_p1">反事实推理是因果推断的最高层次，它让我们能够回答关于<strong>"如果当初不同"</strong>的问题。</p>
+        <ul>
+            <li data-i18n="s6_li1"><strong>反事实的本质</strong>：在保持个体特征 U 不变的前提下，想象一个"平行世界"</li>
+            <li data-i18n="s6_li2"><strong>三步走程序</strong>：溯因（更新 U）→ 行动（修改模型）→ 预测（计算结果）</li>
+            <li data-i18n="s6_li3"><strong>需要 SCM</strong>：反事实推理需要完整的结构因果模型，不能仅靠统计数据或因果图</li>
+            <li data-i18n="s6_li4"><strong>个体 vs 群体</strong>：反事实是个体层面的推理，而干预是群体层面的</li>
+        </ul>
+
+        <div class="formula-box purple">
+            <span data-i18n="s6_formula">因果阶梯：关联 P(Y|X) ⊂ 干预 P(Y|do(X)) ⊂ 反事实 Y<sub>x'</sub>(u)<br><span style="font-size:14px;color:var(--text-secondary)">每一层都严格强于前一层，无法由低层信息推导</span></span>
+        </div>
+    </div>
+</div>
+
+<script>
+// ============================================================
+//  LANGUAGE SYSTEM
+// ============================================================
+let lang = 'zh';
+
+const I18N = {
+    back: { zh: '← 返回主页', en: '← Back to Home' },
+    title: { zh: '反事实推理', en: 'Counterfactual Reasoning' },
+    subtitle: { zh: '"如果当初我做了不同的选择，结果会怎样？" —— 因果推断的最高层次', en: '"What if I had acted differently?" — The highest level of causal inference' },
+    s1_title: { zh: 'Pearl 的因果阶梯 (Ladder of Causation)', en: 'Pearl\'s Ladder of Causation' },
+    s1_p1: {
+        zh: 'Judea Pearl 提出了著名的<strong>因果推断三层阶梯</strong>（Ladder of Causation），反事实推理位于最高层。每一层都比前一层更强大，且<strong>高层问题无法仅由低层数据回答</strong>。',
+        en: 'Judea Pearl proposed the famous <strong>three-level Ladder of Causation</strong>, with counterfactual reasoning at the top. Each level is more powerful than the one below, and <strong>higher-level questions cannot be answered solely by lower-level data</strong>.'
+    },
+    ladder3_title: { zh: '反事实 (Counterfactual) — "想象"', en: 'Counterfactual — "Imagining"' },
+    ladder3_desc: { zh: '"如果当初 X 不同，Y 会怎样？" — Y_x(u) — 需要结构因果模型 (SCM)', en: '"Had X been different, what would Y be?" — Y_x(u) — Requires SCM' },
+    ladder2_title: { zh: '干预 (Intervention) — "行动"', en: 'Intervention — "Doing"' },
+    ladder2_desc: { zh: '"如果我执行 do(X)，Y 会怎样？" — P(Y|do(X)) — 需要因果图 + Do-Calculus', en: '"If I do(X), what happens to Y?" — P(Y|do(X)) — Requires causal graph + Do-Calculus' },
+    ladder1_title: { zh: '关联 (Association) — "观察"', en: 'Association — "Seeing"' },
+    ladder1_desc: { zh: '"观察到 X 时，Y 的概率是多少？" — P(Y|X) — 只需统计数据', en: '"What is P(Y) if I observe X?" — P(Y|X) — Only needs statistical data' },
+    s1_insight: {
+        zh: '<strong>关键洞察：</strong>反事实推理是因果推断的最高层次，因为它不仅要求理解"干预后会发生什么"（第 2 层），还要求我们能够为<strong>特定个体</strong>推理"在另一种情况下，<strong>本应</strong>发生什么"。这超越了群体层面的因果效应，进入了<strong>个体层面</strong>的因果推断。',
+        en: '<strong>Key insight:</strong> Counterfactual reasoning is the highest level of causal inference because it not only requires understanding "what happens after intervention" (Level 2), but also requires reasoning about what <strong>would have happened</strong> for a <strong>specific individual</strong> under different circumstances. This goes beyond population-level causal effects into <strong>individual-level</strong> causal inference.'
+    },
+    s2_title: { zh: '什么是反事实？', en: 'What is a Counterfactual?' },
+    s2_p1: {
+        zh: '反事实（Counterfactual）是指对一个<strong>与事实相反的假设情境</strong>进行推理。它的核心问题是：',
+        en: 'A counterfactual is reasoning about a <strong>hypothetical scenario contrary to what actually happened</strong>. Its core question is:'
+    },
+    s2_core_q: {
+        zh: '"假如当初做了<strong>不同的选择</strong>，结果<strong>会</strong>怎样？"<br>Y<sub>x\'</sub>(u) = ? — 在个体 u 身上，如果 X 被设为 x\'（与事实不同），Y 的值是什么？',
+        en: '"Had a <strong>different choice</strong> been made, what <strong>would have</strong> happened?"<br>Y<sub>x\'</sub>(u) = ? — For individual u, if X were set to x\' (contrary to fact), what would Y be?'
+    },
+    s2_example_title: { zh: '💊 具体例子：药物治疗', en: '💊 Concrete Example: Drug Treatment' },
+    s2_example_body: {
+        zh: '<strong>事实：</strong>患者张三服了药（X=1），但没有康复（Y=0）。<br><br><strong>反事实问题：</strong>"如果张三<strong>当初没有服药</strong>（X=0），他是否会康复（Y=?）？"<br><br>这个问题涉及一个<strong>平行世界</strong>：在那个世界里，一切条件（张三的身体状况、基因等 U）都相同，唯一的区别是他没有服药。我们想知道在那个平行世界中，他的康复情况。',
+        en: '<strong>Fact:</strong> Patient Zhang took the drug (X=1) but did not recover (Y=0).<br><br><strong>Counterfactual question:</strong> "If Zhang <strong>had NOT taken the drug</strong> (X=0), would he have recovered (Y=?)?"<br><br>This question involves a <strong>parallel world</strong>: everything about Zhang (health condition, genes, etc. = U) stays the same, the only difference is he did not take the drug. We want to know his recovery outcome in that parallel world.'
+    },
+    real_world_title: { zh: '🌍 现实世界 (Factual)', en: '🌍 Real World (Factual)' },
+    counter_world_title: { zh: '🌌 平行世界 (Counterfactual)', en: '🌌 Parallel World (Counterfactual)' },
+    fact_u: { zh: '体质较弱', en: 'Weak constitution' },
+    fact_x: { zh: '服药 (1)', en: 'Drug (1)' },
+    fact_y: { zh: '未康复 (0)', en: 'Not recovered (0)' },
+    cf_u: { zh: '体质较弱 (不变)', en: 'Weak constitution (same)' },
+    cf_x: { zh: '未服药 (0)', en: 'No drug (0)' },
+    cf_y: { zh: '未康复 (0) ?', en: 'Not recovered (0) ?' },
+    s2_insight: {
+        zh: '<strong>反事实与干预的区别：</strong>干预 P(Y|do(X=0)) 是一个<strong>群体层面</strong>的问题——"如果我们随机让所有人不服药，康复率是多少？"。而反事实 Y<sub>X=0</sub>(u) 是一个<strong>个体层面</strong>的问题——"对于这个<strong>特定的</strong>患者张三（已知他的所有特征 u），如果他不服药，结果会怎样？" 反事实利用了已经观察到的<strong>证据</strong>来个性化推理。',
+        en: '<strong>Counterfactual vs Intervention:</strong> Intervention P(Y|do(X=0)) is a <strong>population-level</strong> question — "If we randomly assign everyone to not take the drug, what is the recovery rate?" Counterfactual Y<sub>X=0</sub>(u) is an <strong>individual-level</strong> question — "For this <strong>specific</strong> patient Zhang (given all his characteristics u), what would happen if he didn\'t take the drug?" Counterfactuals leverage already <strong>observed evidence</strong> for personalized reasoning.'
+    },
+    s3_title: { zh: '三步走程序 (Three-Step Procedure)', en: 'Three-Step Procedure' },
+    s3_desc: {
+        zh: 'Pearl 提出了计算反事实量的标准方法——<strong>三步走程序</strong>。这三个步骤将复杂的反事实问题分解为可计算的步骤：',
+        en: 'Pearl proposed the standard method for computing counterfactual quantities — the <strong>Three-Step Procedure</strong>. These three steps decompose complex counterfactual questions into computable steps:'
+    },
+    step1_badge: { zh: '第 1 步', en: 'Step 1' },
+    step1_title: { zh: '溯因 (Abduction)', en: 'Abduction' },
+    step1_short: {
+        zh: '根据观察到的证据 e，更新外生变量 U 的概率分布 P(U|e)。',
+        en: 'Update the probability distribution P(U|e) of exogenous variables U given observed evidence e.'
+    },
+    step2_badge: { zh: '第 2 步', en: 'Step 2' },
+    step2_title: { zh: '行动 (Action)', en: 'Action' },
+    step2_short: {
+        zh: '在模型中执行 do(X=x\')——修改结构方程，将 X 设为反事实值。',
+        en: 'Perform do(X=x\') in the model — modify the structural equation, setting X to the counterfactual value.'
+    },
+    step3_badge: { zh: '第 3 步', en: 'Step 3' },
+    step3_title: { zh: '预测 (Prediction)', en: 'Prediction' },
+    step3_short: {
+        zh: '在修改后的模型和更新后的 U 基础上，计算 Y 的反事实值。',
+        en: 'Compute the counterfactual value of Y based on the modified model and updated U.'
+    },
+    s4_title: { zh: '完整例子：三步走演练', en: 'Full Example: Three-Step Walkthrough' },
+    s4_desc: {
+        zh: '让我们用一个具体的结构因果模型 (SCM) 来演示三步走程序的每一步。',
+        en: 'Let\'s demonstrate each step of the three-step procedure with a concrete Structural Causal Model (SCM).'
+    },
+    s4_example_title: { zh: '🏥 医疗场景 SCM', en: '🏥 Medical Scenario SCM' },
+    s4_example_body: {
+        zh: '<strong>结构因果模型：</strong><br>• U<sub>Z</sub> ~ Bernoulli(0.5) （外生变量：体质因子）<br>• U<sub>X</sub> ~ Bernoulli(0.5) （外生变量：服药倾向）<br>• U<sub>Y</sub> ~ Bernoulli(0.3) （外生变量：自愈因子）<br>• Z := U<sub>Z</sub> （疾病严重程度：0=轻症，1=重症）<br>• X := f(Z, U<sub>X</sub>) （服药决策：重症更可能服药）<br>• Y := g(X, Z, U<sub>Y</sub>) （康复：取决于服药、病情和自愈）<br><br><strong>观察到的事实：</strong>Z=1（重症），X=1（服药），Y=0（未康复）<br><strong>反事实问题：</strong>如果张三没有服药 (X=0)，会怎样？',
+        en: '<strong>Structural Causal Model:</strong><br>• U<sub>Z</sub> ~ Bernoulli(0.5) (Exogenous: constitution factor)<br>• U<sub>X</sub> ~ Bernoulli(0.5) (Exogenous: drug-taking tendency)<br>• U<sub>Y</sub> ~ Bernoulli(0.3) (Exogenous: self-healing factor)<br>• Z := U<sub>Z</sub> (Severity: 0=mild, 1=severe)<br>• X := f(Z, U<sub>X</sub>) (Drug decision: severe→more likely)<br>• Y := g(X, Z, U<sub>Y</sub>) (Recovery: depends on drug, severity, self-healing)<br><br><strong>Observed fact:</strong> Z=1 (severe), X=1 (drug taken), Y=0 (not recovered)<br><strong>Counterfactual question:</strong> What if Zhang hadn\'t taken the drug (X=0)?'
+    },
+    walk_prev: { zh: '← 上一步', en: '← Previous' },
+    walk_next: { zh: '下一步 →', en: 'Next Step →' },
+    s5_title: { zh: '反事实的应用场景', en: 'Applications of Counterfactual Reasoning' },
+    app_field: { zh: '领域', en: 'Field' },
+    app_question: { zh: '反事实问题', en: 'Counterfactual Question' },
+    app_example: { zh: '具体例子', en: 'Concrete Example' },
+    app_med: { zh: '医学', en: 'Medicine' },
+    app_med_q: { zh: '"如果患者没有接受这个治疗方案...?"', en: '"If the patient hadn\'t received this treatment...?"' },
+    app_med_ex: { zh: '个体治疗效应 (ITE) 估计', en: 'Individual Treatment Effect (ITE)' },
+    app_law: { zh: '法律', en: 'Law' },
+    app_law_q: { zh: '"如果被告没有做出那个行为...?"', en: '"If the defendant hadn\'t taken that action...?"' },
+    app_law_ex: { zh: '"But-for" 因果责任判定', en: '"But-for" causal liability' },
+    app_ai: { zh: 'AI 公平性', en: 'AI Fairness' },
+    app_ai_q: { zh: '"如果申请人的性别/种族不同...?"', en: '"If the applicant\'s gender/race were different...?"' },
+    app_ai_ex: { zh: '反事实公平性 (Counterfactual Fairness)', en: 'Counterfactual Fairness' },
+    app_policy: { zh: '政策评估', en: 'Policy' },
+    app_policy_q: { zh: '"如果没有实施这项政策...?"', en: '"If this policy hadn\'t been implemented...?"' },
+    app_policy_ex: { zh: '政策效果的事后评估', en: 'Post-hoc policy evaluation' },
+    app_ml: { zh: '可解释 AI', en: 'Explainable AI' },
+    app_ml_q: { zh: '"如果输入特征 X 不同...?"', en: '"If input feature X were different...?"' },
+    app_ml_ex: { zh: '反事实解释 (Counterfactual Explanations)', en: 'Counterfactual Explanations' },
+    s6_title: { zh: '总结', en: 'Summary' },
+    s6_p1: {
+        zh: '反事实推理是因果推断的最高层次，它让我们能够回答关于<strong>"如果当初不同"</strong>的问题。',
+        en: 'Counterfactual reasoning is the highest level of causal inference, enabling us to answer questions about <strong>"what if things had been different"</strong>.'
+    },
+    s6_li1: {
+        zh: '<strong>反事实的本质</strong>：在保持个体特征 U 不变的前提下，想象一个"平行世界"',
+        en: '<strong>Essence of counterfactuals</strong>: Imagining a "parallel world" while keeping individual characteristics U constant'
+    },
+    s6_li2: {
+        zh: '<strong>三步走程序</strong>：溯因（更新 U）→ 行动（修改模型）→ 预测（计算结果）',
+        en: '<strong>Three-step procedure</strong>: Abduction (update U) → Action (modify model) → Prediction (compute outcome)'
+    },
+    s6_li3: {
+        zh: '<strong>需要 SCM</strong>：反事实推理需要完整的结构因果模型，不能仅靠统计数据或因果图',
+        en: '<strong>Requires SCM</strong>: Counterfactual reasoning needs a complete Structural Causal Model, not just data or graphs'
+    },
+    s6_li4: {
+        zh: '<strong>个体 vs 群体</strong>：反事实是个体层面的推理，而干预是群体层面的',
+        en: '<strong>Individual vs Population</strong>: Counterfactuals reason at the individual level, while interventions are at the population level'
+    },
+    s6_formula: {
+        zh: '因果阶梯：关联 P(Y|X) ⊂ 干预 P(Y|do(X)) ⊂ 反事实 Y<sub>x\'</sub>(u)<br><span style="font-size:14px;color:var(--text-secondary)">每一层都严格强于前一层，无法由低层信息推导</span>',
+        en: 'Causal Ladder: Association P(Y|X) ⊂ Intervention P(Y|do(X)) ⊂ Counterfactual Y<sub>x\'</sub>(u)<br><span style="font-size:14px;color:var(--text-secondary)">Each level is strictly stronger than the one below; cannot be derived from lower-level information</span>'
+    },
+};
+
+function setLang(newLang) {
+    lang = newLang;
+    document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.lang === newLang));
+    document.documentElement.lang = newLang === 'zh' ? 'zh-CN' : 'en';
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[key] && I18N[key][lang]) {
+            el.innerHTML = I18N[key][lang];
+        }
+    });
+    drawWorlds();
+    showStep(currentStep);
+    showWalkStep(currentWalkStep);
+}
+
+// ============================================================
+//  SVG HELPERS
+// ============================================================
+function createSVG(tag) {
+    return document.createElementNS('http://www.w3.org/2000/svg', tag);
+}
+
+function svgNode(svg, x, y, label, color, r) {
+    r = r || 24;
+    const g = createSVG('g');
+    const shadow = createSVG('circle');
+    shadow.setAttribute('cx', x+1); shadow.setAttribute('cy', y+2); shadow.setAttribute('r', r);
+    shadow.setAttribute('fill', 'rgba(0,0,0,0.06)');
+    g.appendChild(shadow);
+    const circle = createSVG('circle');
+    circle.setAttribute('cx', x); circle.setAttribute('cy', y); circle.setAttribute('r', r);
+    circle.setAttribute('fill', color); circle.setAttribute('stroke', 'white'); circle.setAttribute('stroke-width', 2.5);
+    g.appendChild(circle);
+    const text = createSVG('text');
+    text.setAttribute('x', x); text.setAttribute('y', y);
+    text.setAttribute('text-anchor', 'middle'); text.setAttribute('dy', '0.35em');
+    text.setAttribute('fill', 'white'); text.setAttribute('font-weight', '700');
+    text.setAttribute('font-size', '13'); text.setAttribute('font-family', 'system-ui, sans-serif');
+    text.textContent = label;
+    g.appendChild(text);
+    svg.appendChild(g);
+}
+
+function svgArrow(svg, x1, y1, x2, y2, color, width, dashed, opacity) {
+    const g = createSVG('g');
+    if (opacity) g.setAttribute('opacity', opacity);
+    const dx = x2-x1, dy = y2-y1;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const ux = dx/dist, uy = dy/dist;
+    const r = 26;
+    const sx = x1+ux*r, sy = y1+uy*r;
+    const ex = x2-ux*r, ey = y2-uy*r;
+    const line = createSVG('line');
+    line.setAttribute('x1', sx); line.setAttribute('y1', sy);
+    line.setAttribute('x2', ex-ux*6); line.setAttribute('y2', ey-uy*6);
+    line.setAttribute('stroke', color); line.setAttribute('stroke-width', width || 2);
+    line.setAttribute('stroke-linecap', 'round');
+    if (dashed) line.setAttribute('stroke-dasharray', '5,4');
+    g.appendChild(line);
+    const angle = Math.atan2(dy, dx);
+    const s = 10;
+    const p = createSVG('polygon');
+    const p1x = ex, p1y = ey;
+    const p2x = ex - s*Math.cos(angle-Math.PI/7), p2y = ey - s*Math.sin(angle-Math.PI/7);
+    const p3x = ex - s*Math.cos(angle+Math.PI/7), p3y = ey - s*Math.sin(angle+Math.PI/7);
+    p.setAttribute('points', `${p1x},${p1y} ${p2x},${p2y} ${p3x},${p3y}`);
+    p.setAttribute('fill', color);
+    g.appendChild(p);
+    svg.appendChild(g);
+}
+
+function svgLabel(svg, x, y, text, color, size) {
+    const t = createSVG('text');
+    t.setAttribute('x', x); t.setAttribute('y', y);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('font-size', size || '11'); t.setAttribute('fill', color || '#64748b');
+    t.setAttribute('font-weight', '600'); t.setAttribute('font-family', 'system-ui');
+    t.textContent = text;
+    svg.appendChild(t);
+}
+
+function svgCut(svg, x1, y1, x2, y2) {
+    const mx = (x1+x2)/2, my = (y1+y2)/2;
+    const g = createSVG('g');
+    const sz = 12;
+    [[mx-sz,my-sz,mx+sz,my+sz],[mx+sz,my-sz,mx-sz,my+sz]].forEach(([a,b,c,d]) => {
+        const l = createSVG('line');
+        l.setAttribute('x1',a); l.setAttribute('y1',b); l.setAttribute('x2',c); l.setAttribute('y2',d);
+        l.setAttribute('stroke','#ef4444'); l.setAttribute('stroke-width',3); l.setAttribute('stroke-linecap','round');
+        g.appendChild(l);
+    });
+    svg.appendChild(g);
+}
+
+// ============================================================
+//  SECTION 2: REAL vs COUNTERFACTUAL WORLD
+// ============================================================
+function drawWorlds() {
+    // Real world
+    const svgR = document.getElementById('svg-real-world');
+    svgR.innerHTML = '';
+    const rU = {x:170,y:30}, rZ = {x:60,y:100}, rX = {x:170,y:100}, rY = {x:280,y:100};
+    svgArrow(svgR, rU.x, rU.y, rZ.x, rZ.y, '#8b5cf6', 2);
+    svgArrow(svgR, rU.x, rU.y, rX.x, rX.y, '#8b5cf6', 2);
+    svgArrow(svgR, rZ.x, rZ.y, rX.x, rX.y, '#6366f1', 2);
+    svgArrow(svgR, rX.x, rX.y, rY.x, rY.y, '#10b981', 2.5);
+    svgArrow(svgR, rZ.x, rZ.y, rY.x, rY.y, '#6366f1', 2);
+    svgNode(svgR, rU.x, rU.y, 'U', '#8b5cf6', 20);
+    svgNode(svgR, rZ.x, rZ.y, 'Z=1', '#6366f1', 22);
+    svgNode(svgR, rX.x, rX.y, 'X=1', '#f59e0b', 22);
+    svgNode(svgR, rY.x, rY.y, 'Y=0', '#ef4444', 22);
+    svgLabel(svgR, rZ.x, rZ.y+38, lang==='zh'?'重症':'Severe', '#6366f1');
+    svgLabel(svgR, rX.x, rX.y+38, lang==='zh'?'服药':'Drug', '#f59e0b');
+    svgLabel(svgR, rY.x, rY.y+38, lang==='zh'?'未康复':'Not recovered', '#ef4444');
+
+    // Counterfactual world
+    const svgC = document.getElementById('svg-counter-world');
+    svgC.innerHTML = '';
+    const cU = {x:170,y:30}, cZ = {x:60,y:100}, cX = {x:170,y:100}, cY = {x:280,y:100};
+    svgArrow(svgC, cU.x, cU.y, cZ.x, cZ.y, '#8b5cf6', 2);
+    // Cut: U -> X and Z -> X
+    svgArrow(svgC, cU.x, cU.y, cX.x, cX.y, '#ef4444', 1.5, true, '0.3');
+    svgCut(svgC, cU.x, cU.y, cX.x, cX.y);
+    svgArrow(svgC, cZ.x, cZ.y, cX.x, cX.y, '#ef4444', 1.5, true, '0.3');
+    svgCut(svgC, cZ.x, cZ.y, cX.x, cX.y);
+    svgArrow(svgC, cX.x, cX.y, cY.x, cY.y, '#10b981', 2.5);
+    svgArrow(svgC, cZ.x, cZ.y, cY.x, cY.y, '#6366f1', 2);
+    svgNode(svgC, cU.x, cU.y, 'U', '#8b5cf6', 20);
+    svgNode(svgC, cZ.x, cZ.y, 'Z=1', '#6366f1', 22);
+    svgNode(svgC, cX.x, cX.y, 'X=0', '#f43f5e', 22);
+    svgNode(svgC, cY.x, cY.y, 'Y=?', '#94a3b8', 22);
+    svgLabel(svgC, cZ.x, cZ.y+38, lang==='zh'?'重症(不变)':'Severe(same)', '#6366f1');
+    svgLabel(svgC, cX.x, cX.y+38, 'do(X=0)', '#f43f5e');
+    svgLabel(svgC, cY.x, cY.y+38, lang==='zh'?'反事实结果':'CF outcome', '#94a3b8');
+}
+
+// ============================================================
+//  SECTION 3: THREE-STEP DETAILS
+// ============================================================
+let currentStep = 1;
+
+const STEP_DETAILS = {
+    1: {
+        zh: {
+            title: '第 1 步：溯因 (Abduction)',
+            body: `<p>溯因的目标是<strong>利用已观察到的证据来"逆向推理"外生变量 U 的值</strong>。</p>
+<p>在一个结构因果模型 (SCM) 中，外生变量 U 代表了所有模型外的"背景因素"——包括个体的遗传、环境、运气等不可观测因素。</p>
+<div class="formula-box" style="font-size:15px;">P(U | 证据 e) ∝ P(证据 e | U) · P(U)</div>
+<p><strong>直观理解：</strong>我们已经知道了"故事的结局"（观察到的证据 e），现在要反推"故事的背景设定"（U 的值）。这就像侦探根据犯罪现场的线索，逆推犯罪时的具体情况。</p>
+<p><strong>例子中：</strong>已知 Z=1, X=1, Y=0，反推 → U<sub>Z</sub>=1, U<sub>X</sub>=?, U<sub>Y</sub>=0（自愈因子为0，因为即使服了药也没康复）。</p>`,
+        },
+        en: {
+            title: 'Step 1: Abduction',
+            body: `<p>The goal of abduction is to <strong>use observed evidence to "reason backward" about the values of exogenous variables U</strong>.</p>
+<p>In an SCM, exogenous variables U represent all "background factors" outside the model — including individual genetics, environment, luck, and other unobservable factors.</p>
+<div class="formula-box" style="font-size:15px;">P(U | evidence e) ∝ P(evidence e | U) · P(U)</div>
+<p><strong>Intuition:</strong> We already know "how the story ended" (observed evidence e), and now we need to infer "the story's background settings" (U values). It's like a detective reasoning backward from crime scene evidence to reconstruct what happened.</p>
+<p><strong>In our example:</strong> Given Z=1, X=1, Y=0, infer → U<sub>Z</sub>=1, U<sub>X</sub>=?, U<sub>Y</sub>=0 (self-healing factor is 0, because even with the drug, recovery didn't occur).</p>`,
+        }
+    },
+    2: {
+        zh: {
+            title: '第 2 步：行动 (Action)',
+            body: `<p>行动步骤就是<strong>在模型中执行 do-operator</strong>——这与我们在 Do-Calculus 中学到的"图手术"完全相同！</p>
+<p>具体操作：将 X 的结构方程从 <code>X := f(Z, U<sub>X</sub>)</code> 替换为 <code>X := 0</code>（反事实值）。同时<strong>保持所有其他方程不变</strong>。</p>
+<div class="formula-box warning" style="font-size:15px;border-left-color:#f59e0b;background:#fffbeb;">
+原模型 M：X := f(Z, U<sub>X</sub>)<br>
+修改后模型 M<sub>x=0</sub>：X := 0 &nbsp;&nbsp;（图手术！）
+</div>
+<p><strong>关键：</strong>这里的"行动"与纯粹的干预有一个重要区别——我们使用的 U 是<strong>第 1 步中更新后的 U</strong>（已经包含了个体的证据信息），而不是 U 的先验分布。这正是反事实推理的精髓：它是<strong>针对特定个体</strong>的推理。</p>`,
+        },
+        en: {
+            title: 'Step 2: Action',
+            body: `<p>The action step is <strong>performing the do-operator in the model</strong> — exactly the same "graph surgery" we learned in Do-Calculus!</p>
+<p>Specifically: Replace X's structural equation from <code>X := f(Z, U<sub>X</sub>)</code> to <code>X := 0</code> (counterfactual value). <strong>Keep all other equations unchanged</strong>.</p>
+<div class="formula-box warning" style="font-size:15px;border-left-color:#f59e0b;background:#fffbeb;">
+Original model M: X := f(Z, U<sub>X</sub>)<br>
+Modified model M<sub>x=0</sub>: X := 0 &nbsp;&nbsp;(Graph surgery!)
+</div>
+<p><strong>Key point:</strong> The "action" here has an important difference from pure intervention — we use the U that was <strong>updated in Step 1</strong> (already containing the individual's evidence), not U's prior distribution. This is the essence of counterfactual reasoning: it is reasoning <strong>about a specific individual</strong>.</p>`,
+        }
+    },
+    3: {
+        zh: {
+            title: '第 3 步：预测 (Prediction)',
+            body: `<p>最后，在修改后的模型 M<sub>x=0</sub> 中，使用更新后的 U 值，通过结构方程<strong>向前推导</strong>得到 Y 的反事实值。</p>
+<div class="formula-box teal" style="font-size:15px;border-left-color:#14b8a6;background:#f0fdfa;">
+Y<sub>X=0</sub>(u) = g(X=0, Z=1, U<sub>Y</sub>=0) = ?
+</div>
+<p><strong>在我们的例子中：</strong></p>
+<ul>
+<li>更新后的 U：U<sub>Z</sub>=1, U<sub>Y</sub>=0（自愈因子为 0）</li>
+<li>修改后的 X：X := 0（不服药）</li>
+<li>Z 不变：Z = 1（仍是重症）</li>
+<li>计算 Y：Y = g(0, 1, 0) = 0</li>
+</ul>
+<p><strong>反事实结论：</strong>即使张三当初没有服药，他<strong>也不会康复</strong>。原因是他的自愈因子 U<sub>Y</sub>=0（体质太弱），加上重症 Z=1，不服药更不可能康复。</p>
+<p><strong>进一步推断：</strong>这意味着药物对张三个人来说并没有产生因果效应——他的不康复是由基础条件（U）决定的，与服药无关。这就是个体层面因果推理的力量。</p>`,
+        },
+        en: {
+            title: 'Step 3: Prediction',
+            body: `<p>Finally, in the modified model M<sub>x=0</sub>, use the updated U values to <strong>propagate forward</strong> through structural equations to compute Y's counterfactual value.</p>
+<div class="formula-box teal" style="font-size:15px;border-left-color:#14b8a6;background:#f0fdfa;">
+Y<sub>X=0</sub>(u) = g(X=0, Z=1, U<sub>Y</sub>=0) = ?
+</div>
+<p><strong>In our example:</strong></p>
+<ul>
+<li>Updated U: U<sub>Z</sub>=1, U<sub>Y</sub>=0 (self-healing factor is 0)</li>
+<li>Modified X: X := 0 (no drug)</li>
+<li>Z unchanged: Z = 1 (still severe)</li>
+<li>Compute Y: Y = g(0, 1, 0) = 0</li>
+</ul>
+<p><strong>Counterfactual conclusion:</strong> Even if Zhang had NOT taken the drug, he <strong>still would not have recovered</strong>. The reason is his self-healing factor U<sub>Y</sub>=0 (constitution too weak), plus severe condition Z=1 — without the drug, recovery is even less likely.</p>
+<p><strong>Further inference:</strong> This means the drug had no individual causal effect on Zhang — his non-recovery was determined by baseline conditions (U), unrelated to taking the drug. This is the power of individual-level causal reasoning.</p>`,
+        }
+    }
+};
+
+function showStep(n) {
+    currentStep = n;
+    document.querySelectorAll('.step-card').forEach((c, i) => c.classList.toggle('active', i === n-1));
+    const detail = document.getElementById('step-detail-area');
+    const d = STEP_DETAILS[n][lang];
+    detail.innerHTML = `<h4>${d.title}</h4>${d.body}`;
+}
+
+// ============================================================
+//  SECTION 4: WALKTHROUGH
+// ============================================================
+let currentWalkStep = 0;
+
+const WALK_STEPS = {
+    zh: [
+        {
+            title: '初始状态：观察到的事实',
+            body: `<p>我们有一个结构因果模型 (SCM)，并观察到以下事实：</p>
+<div class="data-row">
+    <div class="data-chip"><span class="chip-label">Z = 1</span> <span class="chip-value">（重症）</span></div>
+    <div class="data-chip highlight"><span class="chip-label">X = 1</span> <span class="chip-value">（服了药）</span></div>
+    <div class="data-chip counter-result"><span class="chip-label">Y = 0</span> <span class="chip-value">（未康复）</span></div>
+</div>
+<p style="margin-top:12px"><strong>反事实问题：</strong>如果张三<strong>没有服药</strong>（X = 0），他会康复吗？</p>
+<p>为了回答这个问题，我们需要执行三步走程序。</p>`,
+            svg: 'initial',
+        },
+        {
+            title: '第 1 步：溯因 (Abduction) — 反推 U',
+            body: `<p>利用观察到的证据 (Z=1, X=1, Y=0) 来反推外生变量 U 的值：</p>
+<div class="data-row">
+    <div class="data-chip"><span class="chip-label">U_Z</span> <span class="chip-value">= 1 （因为 Z = U_Z = 1）</span></div>
+    <div class="data-chip"><span class="chip-label">U_Y</span> <span class="chip-value">= 0 （自愈因子为 0，解释了为何服药仍未康复）</span></div>
+</div>
+<p style="margin-top:12px"><strong>推理过程：</strong>张三是重症 (Z=1)，服了药 (X=1) 但没有康复 (Y=0)。根据结构方程 Y = g(X, Z, U_Y)，在 X=1, Z=1 的情况下 Y=0，我们反推出 U_Y = 0。</p>
+<p>这意味着张三的<strong>自愈能力很低</strong>，即使有药物帮助也无法康复。</p>`,
+            svg: 'abduction',
+        },
+        {
+            title: '第 2 步：行动 (Action) — 图手术',
+            body: `<p>修改模型：将 X 的结构方程替换为 X := 0（不服药）。</p>
+<div class="formula-box warning" style="font-size:14px;border-left-color:#f59e0b;background:#fffbeb;">
+<strong>原方程：</strong>X = f(Z, U_X)<br>
+<strong>替换为：</strong>X := 0 &nbsp;&nbsp;✂️ 切断所有指向 X 的箭头
+</div>
+<p><strong>保持不变的：</strong></p>
+<div class="data-row">
+    <div class="data-chip"><span class="chip-label">Z 方程</span> <span class="chip-value">Z := U_Z = 1 （不变）</span></div>
+    <div class="data-chip"><span class="chip-label">Y 方程</span> <span class="chip-value">Y := g(X, Z, U_Y) （不变）</span></div>
+    <div class="data-chip highlight"><span class="chip-label">U 值</span> <span class="chip-value">使用第 1 步更新后的 U</span></div>
+</div>`,
+            svg: 'action',
+        },
+        {
+            title: '第 3 步：预测 (Prediction) — 计算结果',
+            body: `<p>在修改后的模型中向前推导：</p>
+<div class="formula-box teal" style="font-size:14px;border-left-color:#14b8a6;background:#f0fdfa;">
+Z = U_Z = 1 （重症，不变）<br>
+X = 0 （不服药，反事实值）<br>
+Y = g(0, 1, 0) = <strong>0</strong> （未康复）
+</div>
+<div class="data-row" style="margin-top:16px;">
+    <div class="data-chip result"><span class="chip-label">反事实结果</span> <span class="chip-value">Y_{X=0}(u) = 0 （不服药也不会康复）</span></div>
+</div>
+<p style="margin-top:12px"><strong>结论：</strong>即使张三当初没有服药，他也<strong>不会康复</strong>。药物对他个人没有因果效应。原因在于他的基础条件（U_Y=0, 自愈能力太弱）加上重症（Z=1），无论是否服药结果都一样。</p>
+<p><strong>对比：</strong>如果另一个患者李四的 U_Y=1（自愈因子较强），那么同样的分析可能得到不同的反事实结论——这就是<strong>个体化因果推理</strong>的价值！</p>`,
+            svg: 'prediction',
+        },
+    ],
+    en: [
+        {
+            title: 'Initial State: Observed Facts',
+            body: `<p>We have a Structural Causal Model (SCM) and observe the following facts:</p>
+<div class="data-row">
+    <div class="data-chip"><span class="chip-label">Z = 1</span> <span class="chip-value">(Severe)</span></div>
+    <div class="data-chip highlight"><span class="chip-label">X = 1</span> <span class="chip-value">(Took drug)</span></div>
+    <div class="data-chip counter-result"><span class="chip-label">Y = 0</span> <span class="chip-value">(Not recovered)</span></div>
+</div>
+<p style="margin-top:12px"><strong>Counterfactual question:</strong> If Zhang <strong>hadn't taken the drug</strong> (X = 0), would he have recovered?</p>
+<p>To answer this, we need the Three-Step Procedure.</p>`,
+            svg: 'initial',
+        },
+        {
+            title: 'Step 1: Abduction — Infer U',
+            body: `<p>Use observed evidence (Z=1, X=1, Y=0) to infer exogenous variable U values:</p>
+<div class="data-row">
+    <div class="data-chip"><span class="chip-label">U_Z</span> <span class="chip-value">= 1 (since Z = U_Z = 1)</span></div>
+    <div class="data-chip"><span class="chip-label">U_Y</span> <span class="chip-value">= 0 (self-healing = 0, explains non-recovery despite drug)</span></div>
+</div>
+<p style="margin-top:12px"><strong>Reasoning:</strong> Zhang has severe condition (Z=1), took the drug (X=1) but didn't recover (Y=0). From structural equation Y = g(X, Z, U_Y), with X=1, Z=1 giving Y=0, we infer U_Y = 0.</p>
+<p>This means Zhang's <strong>self-healing ability is very low</strong>, unable to recover even with the drug.</p>`,
+            svg: 'abduction',
+        },
+        {
+            title: 'Step 2: Action — Graph Surgery',
+            body: `<p>Modify the model: Replace X's structural equation with X := 0 (no drug).</p>
+<div class="formula-box warning" style="font-size:14px;border-left-color:#f59e0b;background:#fffbeb;">
+<strong>Original:</strong> X = f(Z, U_X)<br>
+<strong>Replace with:</strong> X := 0 &nbsp;&nbsp;✂️ Cut all arrows into X
+</div>
+<p><strong>Unchanged:</strong></p>
+<div class="data-row">
+    <div class="data-chip"><span class="chip-label">Z equation</span> <span class="chip-value">Z := U_Z = 1 (unchanged)</span></div>
+    <div class="data-chip"><span class="chip-label">Y equation</span> <span class="chip-value">Y := g(X, Z, U_Y) (unchanged)</span></div>
+    <div class="data-chip highlight"><span class="chip-label">U values</span> <span class="chip-value">Use updated U from Step 1</span></div>
+</div>`,
+            svg: 'action',
+        },
+        {
+            title: 'Step 3: Prediction — Compute Outcome',
+            body: `<p>Forward propagation in the modified model:</p>
+<div class="formula-box teal" style="font-size:14px;border-left-color:#14b8a6;background:#f0fdfa;">
+Z = U_Z = 1 (severe, unchanged)<br>
+X = 0 (no drug, counterfactual)<br>
+Y = g(0, 1, 0) = <strong>0</strong> (not recovered)
+</div>
+<div class="data-row" style="margin-top:16px;">
+    <div class="data-chip result"><span class="chip-label">Counterfactual</span> <span class="chip-value">Y_{X=0}(u) = 0 (wouldn't recover either)</span></div>
+</div>
+<p style="margin-top:12px"><strong>Conclusion:</strong> Even if Zhang hadn't taken the drug, he <strong>still wouldn't have recovered</strong>. The drug had no individual causal effect on him. The reason is his baseline conditions (U_Y=0, self-healing too weak) plus severity (Z=1) — the outcome would be the same regardless.</p>
+<p><strong>Contrast:</strong> If another patient Li's U_Y=1 (stronger self-healing), the same analysis might yield a different counterfactual conclusion — this is the value of <strong>individualized causal reasoning</strong>!</p>`,
+            svg: 'prediction',
+        },
+    ]
+};
+
+function drawWalkSVG(svgId, type) {
+    const svg = document.getElementById(svgId);
+    if (!svg) return;
+    svg.innerHTML = '';
+    const U = {x:250,y:30}, Z = {x:100,y:120}, X = {x:250,y:120}, Y = {x:400,y:120};
+
+    if (type === 'initial') {
+        svgArrow(svg, U.x, U.y, Z.x, Z.y, '#8b5cf6', 2);
+        svgArrow(svg, U.x, U.y, X.x, X.y, '#8b5cf6', 2);
+        svgArrow(svg, Z.x, Z.y, X.x, X.y, '#6366f1', 2);
+        svgArrow(svg, X.x, X.y, Y.x, Y.y, '#10b981', 2.5);
+        svgArrow(svg, Z.x, Z.y, Y.x, Y.y, '#6366f1', 2);
+        svgNode(svg, U.x, U.y, 'U', '#8b5cf6', 20);
+        svgNode(svg, Z.x, Z.y, 'Z=1', '#6366f1');
+        svgNode(svg, X.x, X.y, 'X=1', '#f59e0b');
+        svgNode(svg, Y.x, Y.y, 'Y=0', '#ef4444');
+    } else if (type === 'abduction') {
+        svgArrow(svg, U.x, U.y, Z.x, Z.y, '#8b5cf6', 2.5);
+        svgArrow(svg, U.x, U.y, X.x, X.y, '#8b5cf6', 2.5);
+        svgArrow(svg, Z.x, Z.y, X.x, X.y, '#6366f1', 2);
+        svgArrow(svg, X.x, X.y, Y.x, Y.y, '#10b981', 2);
+        svgArrow(svg, Z.x, Z.y, Y.x, Y.y, '#6366f1', 2);
+        svgNode(svg, U.x, U.y, 'U*', '#f43f5e', 22);
+        svgNode(svg, Z.x, Z.y, 'Z=1', '#6366f1');
+        svgNode(svg, X.x, X.y, 'X=1', '#f59e0b');
+        svgNode(svg, Y.x, Y.y, 'Y=0', '#ef4444');
+        svgLabel(svg, U.x, U.y-28, lang==='zh'?'更新后的 U*':'Updated U*', '#f43f5e', '12');
+        // Show inferred U values
+        svgLabel(svg, U.x+70, U.y-5, 'U_Z=1', '#8b5cf6', '11');
+        svgLabel(svg, U.x+70, U.y+10, 'U_Y=0', '#8b5cf6', '11');
+    } else if (type === 'action') {
+        svgArrow(svg, U.x, U.y, Z.x, Z.y, '#8b5cf6', 2);
+        // Cut arrows into X
+        svgArrow(svg, U.x, U.y, X.x, X.y, '#ef4444', 1.5, true, '0.25');
+        svgCut(svg, U.x, U.y, X.x, X.y);
+        svgArrow(svg, Z.x, Z.y, X.x, X.y, '#ef4444', 1.5, true, '0.25');
+        svgCut(svg, Z.x, Z.y, X.x, X.y);
+        svgArrow(svg, X.x, X.y, Y.x, Y.y, '#10b981', 2.5);
+        svgArrow(svg, Z.x, Z.y, Y.x, Y.y, '#6366f1', 2);
+        svgNode(svg, U.x, U.y, 'U*', '#f43f5e', 20);
+        svgNode(svg, Z.x, Z.y, 'Z=1', '#6366f1');
+        svgNode(svg, X.x, X.y, 'X:=0', '#f43f5e');
+        svgNode(svg, Y.x, Y.y, 'Y=?', '#94a3b8');
+        svgLabel(svg, X.x, X.y+38, 'do(X=0)', '#f43f5e', '12');
+        svgLabel(svg, (U.x+X.x)/2-20, (U.y+X.y)/2, '✂', '#ef4444', '16');
+        svgLabel(svg, (Z.x+X.x)/2, (Z.y+X.y)/2+12, '✂', '#ef4444', '16');
+    } else if (type === 'prediction') {
+        svgArrow(svg, U.x, U.y, Z.x, Z.y, '#8b5cf6', 2);
+        svgArrow(svg, X.x, X.y, Y.x, Y.y, '#10b981', 3);
+        svgArrow(svg, Z.x, Z.y, Y.x, Y.y, '#6366f1', 2.5);
+        svgNode(svg, U.x, U.y, 'U*', '#8b5cf6', 20);
+        svgNode(svg, Z.x, Z.y, 'Z=1', '#6366f1');
+        svgNode(svg, X.x, X.y, 'X=0', '#f43f5e');
+        svgNode(svg, Y.x, Y.y, 'Y=0', '#ef4444');
+        svgLabel(svg, Y.x, Y.y+38, lang==='zh'?'仍未康复!':'Still not recovered!', '#ef4444', '12');
+        // Result box
+        const rect = createSVG('rect');
+        rect.setAttribute('x', Y.x-40); rect.setAttribute('y', Y.y-40);
+        rect.setAttribute('width', 80); rect.setAttribute('height', 80);
+        rect.setAttribute('rx', 40); rect.setAttribute('ry', 40);
+        rect.setAttribute('fill', 'none'); rect.setAttribute('stroke', '#ef4444');
+        rect.setAttribute('stroke-width', 2); rect.setAttribute('stroke-dasharray', '6,4');
+        rect.setAttribute('opacity', '0.5');
+        svg.appendChild(rect);
+    }
+}
+
+function showWalkStep(n) {
+    currentWalkStep = n;
+    const steps = WALK_STEPS[lang];
+    const step = steps[n];
+    const display = document.getElementById('walk-display');
+    display.innerHTML = `<h4>${step.title}</h4>${step.body}<svg id="walk-svg" viewBox="0 0 500 180"></svg>`;
+    drawWalkSVG('walk-svg', step.svg);
+
+    // Progress
+    for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById('prog-' + i);
+        dot.className = 'progress-dot';
+        if (i < n) dot.classList.add('done');
+        if (i === n) dot.classList.add('current');
+    }
+
+    // Buttons
+    document.getElementById('walk-prev-btn').disabled = n === 0;
+    document.getElementById('walk-next-btn').disabled = n === steps.length - 1;
+}
+
+function walkNext() {
+    const steps = WALK_STEPS[lang];
+    if (currentWalkStep < steps.length - 1) showWalkStep(currentWalkStep + 1);
+}
+function walkPrev() {
+    if (currentWalkStep > 0) showWalkStep(currentWalkStep - 1);
+}
+
+// ============================================================
+//  INIT
+// ============================================================
+function init() {
+    drawWorlds();
+    showStep(1);
+    showWalkStep(0);
+}
+
+init();
+</script>
+</body>
+</html>

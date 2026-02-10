@@ -396,6 +396,34 @@
             background: #f1f5f9;
             color: var(--primary);
         }
+        /* ===== NAV LINKS ===== */
+        .page-nav {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 14px;
+            flex-wrap: wrap;
+        }
+        .page-nav a {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 18px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #eef2ff, #faf5ff);
+            border: 2px solid #e0e7ff;
+            color: var(--primary-dark);
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .page-nav a:hover {
+            border-color: var(--primary);
+            background: linear-gradient(135deg, #e0e7ff, #f3e8ff);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(99,102,241,0.15);
+        }
         /* ===== ALGO INTRO DETAIL ===== */
         .algo-intro-detail {
             font-size: 13px;
@@ -462,6 +490,10 @@
             <button class="tab" data-algo="fci" onclick="switchAlgo('fci')"><span class="tab-label" data-key="tab_fci">FCI 算法</span></button>
             <button class="tab" data-algo="notears" onclick="switchAlgo('notears')"><span class="tab-label" data-key="tab_notears">NOTEARS 算法</span></button>
         </nav>
+        <div class="page-nav">
+            <a href="do-calculus.html" id="nav-do">📐 <span data-key="nav_do">Do-Operator 与 Do-Calculus</span></a>
+            <a href="counterfactual.html" id="nav-cf">🌌 <span data-key="nav_cf">反事实推理</span></a>
+        </div>
     </header>
     <main>
         <div class="graph-panel">
@@ -977,6 +1009,8 @@ const UI_TEXT = {
     legend_new: { zh: '新定向', en: 'Newly oriented' },
     legend_weighted: { zh: '加权有向边', en: 'Weighted directed' },
     legend_weak: { zh: '弱权重边', en: 'Weak weight' },
+    nav_do: { zh: 'Do-Operator 与 Do-Calculus', en: 'Do-Operator & Do-Calculus' },
+    nav_cf: { zh: '反事实推理', en: 'Counterfactual Reasoning' },
     legend_test_node: { zh: '检验节点', en: 'Test node' },
     legend_cond_set: { zh: '条件集', en: 'Cond. set' },
     weight_matrix_title: { zh: '权重矩阵 W', en: 'Weight Matrix W' },
@@ -1613,7 +1647,7 @@ function setLang(newLang) {
     // Update static UI text
     document.getElementById('main-title').textContent = t('main_title');
     document.getElementById('main-subtitle').textContent = t('main_subtitle');
-    document.querySelectorAll('.tab-label').forEach(el => {
+    document.querySelectorAll('[data-key]').forEach(el => {
         const key = el.dataset.key;
         if(key) el.textContent = t(key);
     });
